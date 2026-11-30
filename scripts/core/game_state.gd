@@ -5,6 +5,7 @@ signal path_chosen(path: int)
 
 var kayn_path: int = KaynPaths.Path.HUMAN
 var path_locked: bool = false
+var boss_defeated: bool = false
 var save_path: String = "user://save_singleplayer.cfg"
 
 const SLOT_COUNT := 3
@@ -65,12 +66,14 @@ func choose_path(path: int) -> bool:
 func reset_campaign() -> void:
 	kayn_path = KaynPaths.Path.HUMAN
 	path_locked = false
+	boss_defeated = false
 
 func save_game() -> bool:
 	var cfg := ConfigFile.new()
 	cfg.set_value("campaign", "version", 1)
 	cfg.set_value("campaign", "kayn_path", kayn_path)
 	cfg.set_value("campaign", "path_locked", path_locked)
+	cfg.set_value("campaign", "boss_defeated", boss_defeated)
 	return cfg.save(save_path) == OK
 
 ## Loads the campaign without emitting path_chosen (the player reads kayn_path when it spawns).
@@ -80,4 +83,5 @@ func load_game() -> bool:
 		return false
 	kayn_path = int(cfg.get_value("campaign", "kayn_path", KaynPaths.Path.HUMAN))
 	path_locked = bool(cfg.get_value("campaign", "path_locked", false))
+	boss_defeated = bool(cfg.get_value("campaign", "boss_defeated", false))
 	return true

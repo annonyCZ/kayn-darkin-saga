@@ -13,3 +13,4 @@
 - Ability/block visuals are minimal (sword raise only); no VFX or sound.
 - Village: licences of the Japanese pack and the Chinese pavilion are unknown (no licence files shipped) - confirm before distributing/releasing. Pavilion has flat materials only (the supplied UV files are wireframes). Layout is hand-placed; road pieces are only roughly aligned; the only interior is the procedural hall (no NPCs, doors do not animate, no interaction yet); the hall's firelight is strongly red and untuned. Enemies and the player are checked against collision only by ray/navmesh tests, not walked through every prop.
 - HUD and pause menu text are still English except the main menu. Dusk lighting was judged only in the compat renderer (very dark in places); retune on a real Forward+ GPU.
+- Boss fight is covered by automated tests only; balance (health 480, slam 34 dmg) has not been playtested by a human. The boss model is built from primitives.

@@ -346,10 +346,63 @@ func _ready() -> void:
 	check(not pm.is_open() and not get_tree().paused, "pause menu closes and resumes")
 
 	await _village_tests()
+	await _boss_tests()
 	await _menu_tests()
 
 	print("\n%d checks, %d failed" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)
+
+func _boss_tests() -> void:
+	print("== Gate guardian boss")
+	var gs := get_node("/root/GameState")
+	gs.boss_defeated = false
+	var enc := main.get_node_or_null("BossEncounter") as BossEncounter
+	check(enc != null and enc.boss_scene != null, "boss encounter exists with a boss scene")
+	if enc == null:
+		return
+	var foes_before := get_tree().get_nodes_in_group("enemy").size()
+	var b := enc.start()
+	check(b != null and get_tree().get_nodes_in_group("enemy").size() == foes_before + 1, "boss spawns on trigger")
+	await frames(2)
+	var dlg := get_tree().root.get_children().filter(func(n: Node) -> bool: return n is DialogueBox)
+	check(dlg.size() == 1, "boss intro dialogue plays")
+	check(not b.aggressive, "boss stays dormant during the intro")
+	for i in BossEncounter.INTRO.size():
+		(dlg[0] as DialogueBox).advance()
+	check(b.aggressive, "boss wakes after the intro")
+	check(b.health.max_health >= 400.0 and b.phase == 1, "boss is tough and starts in phase 1")
+	# phase 2 at 50% health
+	var phases: Array[int] = []
+	b.phase_changed.connect(func(p: int) -> void: phases.append(p))
+	b.health.take_damage(b.health.max_health * 0.55, 0.0, player)
+	check(b.phase == 2 and phases == [2], "boss enters phase 2 below 50%% health")
+	var speed_before := b.move_speed
+	check(b._base_windup < 0.9, "phase 2 attacks wind up faster")
+	# slam: player standing in the ring is hit, a jumping player is not
+	player.global_position = b.global_position + Vector3(0, 0, -3.0)
+	player.health.health = player.health.max_health
+	player.health.invulnerable = false
+	b._slam_next = true
+	b._strike()
+	check(player.health.health < player.health.max_health, "ground slam hits a player inside the ring")
+	player.health.health = player.health.max_health
+	player.global_position = b.global_position + Vector3(0, 2.0, -3.0)
+	b._slam_next = true
+	b._strike()
+	check(player.health.health == player.health.max_health, "jumping over the slam avoids it")
+	player.global_position = Vector3(0, 0.1, 10)
+	b.state = Enemy.State.IDLE
+	# defeat is saved and refills the gourd
+	player.gourd_charges = 0
+	b.health.take_damage(99999.0, 0.0, player)
+	await frames(3)
+	check(b.state == Enemy.State.DEAD and gs.boss_defeated, "boss death marks the campaign progress")
+	check(player.gourd_charges == player.gourd_max, "victory refills the gourd")
+	gs.boss_defeated = false
+	for n in get_tree().root.get_children():
+		if n is DialogueBox:
+			n.queue_free()
+	player.health.health = player.health.max_health
 
 func _key(code: Key) -> InputEventKey:
 	var e := InputEventKey.new()

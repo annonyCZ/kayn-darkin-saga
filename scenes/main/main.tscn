@@ -1,74 +1,81 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=18 format=3]
 
-[ext_resource type="PackedScene" path="res://scenes/levels/test_arena.tscn" id="1_raeie"]
-[ext_resource type="Script" path="res://scripts/world/arena_nav.gd" id="2_hxu8e"]
-[ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="3_nvumn"]
-[ext_resource type="Script" path="res://scripts/player/player.gd" id="4_ou6is"]
-[ext_resource type="PackedScene" path="res://scenes/characters/camera_rig.tscn" id="5_necax"]
-[ext_resource type="Script" path="res://scripts/player/camera_rig.gd" id="6_r4lks"]
-[ext_resource type="PackedScene" path="res://scenes/interactables/path_altar.tscn" id="7_pg34l"]
-[ext_resource type="Script" path="res://scripts/world/path_altar.gd" id="8_m4h2d"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/enemy.tscn" id="9_p8abn"]
-[ext_resource type="Script" path="res://scripts/ai/enemy.gd" id="10_s17dp"]
-[ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="11_37hlw"]
-[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="12_6llfj"]
-[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="13_0bhws"]
-[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="14_62atk"]
-[ext_resource type="Script" path="res://scripts/core/main_boot.gd" id="15_i7in8"]
+[ext_resource type="PackedScene" path="res://scenes/levels/test_arena.tscn" id="1_nvumn"]
+[ext_resource type="Script" path="res://scripts/world/arena_nav.gd" id="2_ou6is"]
+[ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="3_necax"]
+[ext_resource type="Script" path="res://scripts/player/player.gd" id="4_r4lks"]
+[ext_resource type="PackedScene" path="res://scenes/characters/camera_rig.tscn" id="5_pg34l"]
+[ext_resource type="Script" path="res://scripts/player/camera_rig.gd" id="6_m4h2d"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/path_altar.tscn" id="7_p8abn"]
+[ext_resource type="Script" path="res://scripts/world/path_altar.gd" id="8_s17dp"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/enemy.tscn" id="9_37hlw"]
+[ext_resource type="Script" path="res://scripts/ai/enemy.gd" id="10_6llfj"]
+[ext_resource type="Script" path="res://scripts/world/boss_encounter.gd" id="11_0bhws"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/boss.tscn" id="12_62atk"]
+[ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="13_i7in8"]
+[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="14_gkmcc"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="15_7nlll"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="16_ii537"]
+[ext_resource type="Script" path="res://scripts/core/main_boot.gd" id="17_rofvo"]
 
 [node name="Main" type="Node3D"]
 
-[node name="TestArena" type="Node3D" parent="." instance=ExtResource("1_raeie")]
-script = ExtResource("2_hxu8e")
+[node name="TestArena" type="Node3D" parent="." instance=ExtResource("1_nvumn")]
+script = ExtResource("2_ou6is")
 
-[node name="Player" type="CharacterBody3D" parent="." instance=ExtResource("3_nvumn")]
+[node name="Player" type="CharacterBody3D" parent="." instance=ExtResource("3_necax")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 10)
 collision_layer = 2
 collision_mask = 5
-script = ExtResource("4_ou6is")
+script = ExtResource("4_r4lks")
 
-[node name="CameraRig" type="Node3D" parent="." instance=ExtResource("5_necax")]
-script = ExtResource("6_r4lks")
+[node name="CameraRig" type="Node3D" parent="." instance=ExtResource("5_pg34l")]
+script = ExtResource("6_m4h2d")
 
-[node name="PathAltar" type="Area3D" parent="." instance=ExtResource("7_pg34l")]
+[node name="PathAltar" type="Area3D" parent="." instance=ExtResource("7_p8abn")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0, 8)
-script = ExtResource("8_m4h2d")
+script = ExtResource("8_s17dp")
 
-[node name="Enemy0" type="CharacterBody3D" parent="." instance=ExtResource("9_p8abn")]
+[node name="Enemy0" type="CharacterBody3D" parent="." instance=ExtResource("9_37hlw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.1, 2)
 collision_layer = 4
 collision_mask = 7
-script = ExtResource("10_s17dp")
+script = ExtResource("10_6llfj")
 display_name = "Training Dummy"
 aggressive = false
 
-[node name="Enemy1" type="CharacterBody3D" parent="." instance=ExtResource("9_p8abn")]
+[node name="Enemy1" type="CharacterBody3D" parent="." instance=ExtResource("9_37hlw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.1, -8)
 collision_layer = 4
 collision_mask = 7
-script = ExtResource("10_s17dp")
+script = ExtResource("10_6llfj")
 
-[node name="Enemy2" type="CharacterBody3D" parent="." instance=ExtResource("9_p8abn")]
+[node name="Enemy2" type="CharacterBody3D" parent="." instance=ExtResource("9_37hlw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0.1, -10)
 collision_layer = 4
 collision_mask = 7
-script = ExtResource("10_s17dp")
+script = ExtResource("10_6llfj")
 
-[node name="Enemy3" type="CharacterBody3D" parent="." instance=ExtResource("9_p8abn")]
+[node name="Enemy3" type="CharacterBody3D" parent="." instance=ExtResource("9_37hlw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -18)
 collision_layer = 4
 collision_mask = 7
-script = ExtResource("10_s17dp")
+script = ExtResource("10_6llfj")
 display_name = "Husk Brute"
 move_speed = 2.9
 attack_damage = 24.0
 windup_time = 0.85
 
-[node name="PauseMenu" type="CanvasLayer" parent="." instance=ExtResource("11_37hlw")]
-script = ExtResource("12_6llfj")
+[node name="BossEncounter" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -31)
+script = ExtResource("11_0bhws")
+boss_scene = ExtResource("12_62atk")
 
-[node name="Hud" type="CanvasLayer" parent="." instance=ExtResource("13_0bhws")]
-script = ExtResource("14_62atk")
+[node name="PauseMenu" type="CanvasLayer" parent="." instance=ExtResource("13_i7in8")]
+script = ExtResource("14_gkmcc")
+
+[node name="Hud" type="CanvasLayer" parent="." instance=ExtResource("15_7nlll")]
+script = ExtResource("16_ii537")
 
 [node name="Boot" type="Node" parent="."]
-script = ExtResource("15_i7in8")
+script = ExtResource("17_rofvo")

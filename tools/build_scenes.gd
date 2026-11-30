@@ -108,6 +108,7 @@ func _hitbox(mask: int, size: Vector3, pos: Vector3) -> Hitbox:
 func _init() -> void:
 	_build_player()
 	_build_enemy()
+	_build_enemy(true)
 	_build_camera_rig()
 	_build_hud()
 	_build_pause_menu()
@@ -304,9 +305,9 @@ func _build_player() -> void:
 	model.add_child(_hitbox(4, Vector3(2.4, 1.6, 2.4), Vector3(0, 1.0, -1.2)))
 	_save(p, "res://scenes/characters/player.tscn")
 
-func _build_enemy() -> void:
-	var e := Enemy.new()
-	e.name = "Enemy"
+func _build_enemy(boss: bool = false) -> void:
+	var e: Enemy = Boss.new() if boss else Enemy.new()
+	e.name = "Boss" if boss else "Enemy"
 	e.collision_layer = 4
 	e.collision_mask = 1 | 2 | 4
 	var cs := CollisionShape3D.new()
@@ -373,7 +374,67 @@ func _build_enemy() -> void:
 	eanim.hunch = 0.25
 	model.add_child(eanim)
 	model.add_child(_hitbox(2, Vector3(2.2, 1.6, 2.2), Vector3(0, 1.0, -1.2)))
+	if boss:
+		_dress_boss(e.get_node("Model") as Node3D, flesh, rag, bone)
+		e.get_node("Model").scale = Vector3.ONE * 1.9
+		(e.get_node("CollisionShape3D") as CollisionShape3D).scale = Vector3.ONE * 1.9
+		var bh := e.get_node("Health") as HealthComponent
+		bh.max_health = 480.0
+		bh.max_poise = 220.0
+		e.attack_damage = 28.0
+		e.attack_poise_damage = 45.0
+		e.windup_time = 0.9
+		e.recover_time = 1.1
+		e.move_speed = 2.8
+		e.attack_range = 3.6
+		e.detect_range = 40.0
+		(e.get_node("Agent") as NavigationAgent3D).radius = 1.0
+		_save(e, "res://scenes/enemies/boss.tscn")
+		return
 	_save(e, "res://scenes/enemies/enemy.tscn")
+
+## Turns the base Husk into the armoured gate guardian: iron plates, spiked pauldrons, ember cracks,
+## long horns, tattered war banner cloth and a spiked slab club.
+func _dress_boss(model: Node3D, flesh: StandardMaterial3D, rag: StandardMaterial3D, bone: StandardMaterial3D) -> void:
+	var iron := _mat(Color(0.2, 0.19, 0.22), 0.6, 0.3)
+	var rust := _mat(Color(0.28, 0.12, 0.07), 0.7, 0.5)
+	var ember := _mat(Color(1.0, 0.3, 0.05), 0.4)
+	ember.emission_enabled = true
+	ember.emission = Color(1.0, 0.28, 0.04)
+	ember.emission_energy_multiplier = 2.2
+	var cloth := _mat(Color(0.3, 0.04, 0.06), 0.9)
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	(model.get_node("Body") as MeshInstance3D).material_override = null
+	# chest plate and gorget over the flesh
+	_part(model, _cyl(0.4, 0.3, 0.7), iron, Vector3(0, 1.35, -0.04), Vector3.ZERO, Vector3(1.0, 1.0, 0.8), "ChestPlate")
+	_part(model, _cyl(0.28, 0.28, 0.12), iron, Vector3(0, 1.72, 0), Vector3.ZERO, Vector3.ONE, "Gorget")
+	for i in 3:
+		_part(model, _box(Vector3(0.52 - i * 0.08, 0.03, 0.04)), ember, Vector3(0, 1.28 + i * 0.12, -0.34), Vector3(0, 0, (i - 1) * 9.0), Vector3.ONE, "EmberCrack")
+	_part(model, _cyl(0.33, 0.37, 0.14), rust, Vector3(0, 0.98, 0), Vector3.ZERO, Vector3(1.0, 1.0, 0.85), "Belt")
+	# pauldrons with spikes
+	for sx in [-1.0, 1.0]:
+		_part(model, _sphere(0.26), iron, Vector3(sx * 0.5, 1.7, 0), Vector3.ZERO, Vector3(1.2, 0.65, 1.1), "Pauldron")
+		for k in 3:
+			_part(model, _cone_mesh(0.07, 0.34), iron, Vector3(sx * (0.62 + k * 0.03), 1.84 - k * 0.07, (k - 1) * 0.15), Vector3(0, 0, -sx * (62.0 + k * 8.0)), Vector3.ONE, "Spike")
+	# helm: long curved horns and a cracked, glowing mouth
+	var head := model.get_node("Head") as Node3D
+	for sx in [-1.0, 1.0]:
+		_part(head, _cone_mesh(0.07, 0.55), bone, Vector3(sx * 0.2, 0.3, 0.02), Vector3(0, 0, -sx * 35.0), Vector3.ONE, "LongHorn")
+	_part(head, _box(Vector3(0.22, 0.03, 0.04)), ember, Vector3(0, -0.1, -0.18), Vector3.ZERO, Vector3.ONE, "Maw")
+	_part(head, _box(Vector3(0.4, 0.28, 0.06)), iron, Vector3(0, 0.12, -0.14), Vector3(-10, 0, 0), Vector3.ONE, "Brow")
+	# tattered banner cloth from the waist
+	_tattered(model, 0.55, 0.5, 0.95, 7, cloth, 91, Vector3(0, 0.98, -0.3), "Tassets")
+	_tattered(model, 0.5, 0.7, 1.2, 7, cloth, 92, Vector3(0, 1.7, 0.3), "BackCloth")
+	# spiked slab club
+	var pivot := model.get_node("WeaponPivot") as Node3D
+	var club := pivot.get_node("Club") as MeshInstance3D
+	club.material_override = iron
+	var head_m := pivot.get_node("ClubHead") as MeshInstance3D
+	head_m.material_override = rust
+	head_m.scale = Vector3(1.2, 1.2, 1.2)
+	for k in 6:
+		var a := TAU * k / 6.0
+		_part(pivot, _cone_mesh(0.07, 0.3), iron, Vector3(sin(a) * 0.28, cos(a) * 0.28, -1.25), Vector3(0, 0, -rad_to_deg(a)), Vector3.ONE, "ClubSpike")
 
 func _build_camera_rig() -> void:
 	var r := CameraRig.new()
@@ -576,6 +637,11 @@ func _build_main() -> void:
 			en.windup_time = 0.85
 			en.move_speed = 2.9
 		m.add_child(en)
+	var enc := BossEncounter.new()
+	enc.name = "BossEncounter"
+	enc.position = Vector3(0, 0.1, -31)
+	enc.boss_scene = load("res://scenes/enemies/boss.tscn")
+	m.add_child(enc)
 	m.add_child(load("res://scenes/ui/pause_menu.tscn").instantiate())
 	var hud: Hud = load("res://scenes/ui/hud.tscn").instantiate()
 	m.add_child(hud)

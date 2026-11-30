@@ -58,3 +58,9 @@
 - Elder Lin (`village_elder.gd`) on the plaza with a Czech dialogue (`dialogue_box.gd`, G to advance); finishing it refills the gourd.
 - Czech text for HUD hints, death/pause screens, altar prompt, path-choice screen and path profiles.
 - Tests: 147 checks (gourd, elder, dialogue).
+
+## 1.0.0 - 2026-11-30
+- Boss "Strážce brány" (`scripts/ai/boss.gd`, `scenes/enemies/boss.tscn`): armoured giant with spiked club. Phase 1 heavy combos; phase 2 below 50% health is faster, glows violet and uses a ground slam every third attack with a red warning disc (jump or leave the ring).
+- `BossEncounter` at the valley gate: Czech intro dialogue, boss wakes after it; defeat is saved (`GameState.boss_defeated`), refills the gourd and plays an outro. Elder Lin has different lines afterwards.
+- HUD: boss health bar at the top and a "STRÁŽCE PORAŽEN" banner.
+- Tests: 159 checks (encounter, dormant intro, phase switch, slam hit/avoid, defeat save). Preview tool: `tests/boss_view.tscn`.

@@ -15,6 +15,11 @@ var _talking: bool = false
 var _prompt: Label3D
 var talked: int = 0
 
+const LINES_AFTER: Array[String] = [
+	"Strážce padl... Tři sta let stál u té brány a nikdo ho nedokázal zastavit.",
+	"Vesnice je tvá, cizinče. Odpočiň si u ohně. A pamatuj: stín, který neseš, jednou bude chtít vůli.",
+]
+
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 2
@@ -65,7 +70,9 @@ func talk() -> bool:
 	if not _player_inside or _talking:
 		return false
 	_talking = true
-	var box := DialogueBox.new("Starší Lin", LINES)
+	var gs := get_node_or_null("/root/GameState")
+	var after: bool = gs != null and bool(gs.boss_defeated)
+	var box := DialogueBox.new("Starší Lin", LINES_AFTER if after else LINES)
 	box.finished.connect(_on_done)
 	get_tree().root.add_child(box)
 	return true

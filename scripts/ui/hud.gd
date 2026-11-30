@@ -17,6 +17,12 @@ var _hurt: float = 0.0
 var _last_hp: float = 1.0
 var _slots: Dictionary = {}
 var _hint_age: float = 0.0
+var _boss_box: VBoxContainer
+var _boss_name: Label
+var _boss_bar: HudBar
+var _boss: Boss
+var _banner: Label
+var _banner_t: float = 0.0
 
 func _ready() -> void:
 	layer = 10
@@ -104,6 +110,31 @@ func _ready() -> void:
 		ab.add_child(col)
 		_slots[key] = slot
 
+	_boss_box = VBoxContainer.new()
+	_boss_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_boss_box.custom_minimum_size = Vector2(640, 0)
+	_boss_box.position = Vector2(-320, 26)
+	_boss_box.visible = false
+	root.add_child(_boss_box)
+	_boss_name = Label.new()
+	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_name.add_theme_font_override("font", MenuTheme.title_font())
+	_boss_name.add_theme_font_size_override("font_size", 24)
+	_boss_name.add_theme_color_override("font_color", Color(0.92, 0.82, 0.62))
+	_boss_bar = HudBar.new(Color(0.62, 0.08, 0.1), 16, 640)
+	_boss_bar.ticks = 2
+	_boss_box.add_child(_boss_name)
+	_boss_box.add_child(_boss_bar)
+	_banner = Label.new()
+	_banner.set_anchors_preset(Control.PRESET_CENTER)
+	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_banner.position = Vector2(0, -120)
+	_banner.add_theme_font_override("font", MenuTheme.title_font())
+	_banner.add_theme_font_size_override("font_size", 52)
+	_banner.add_theme_color_override("font_color", Color(0.9, 0.75, 0.4))
+	_banner.visible = false
+	root.add_child(_banner)
+
 	_mouse_hint = Label.new()
 	_mouse_hint.text = "Pozastaveno - kliknutím pokračuj"
 	_mouse_hint.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -134,6 +165,7 @@ func _process(_delta: float) -> void:
 			gs.set_cooldown(1.0 if _player.gourd_charges == 0 else 0.0)
 		else:
 			(_slots[key] as AbilitySlot).set_cooldown(_player.cooldown_fraction(key))
+	_update_boss(get_process_delta_time())
 	_hint_age += get_process_delta_time()
 	_hint.modulate.a = 0.7 * clampf((24.0 - _hint_age) / 4.0, 0.0, 1.0)
 	_death.visible = _player.state == Player.State.DEAD
@@ -147,3 +179,22 @@ func _process(_delta: float) -> void:
 	else:
 		_target_box.visible = false
 	_mouse_hint.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless"
+
+
+func _update_boss(delta: float) -> void:
+	if _boss == null or not is_instance_valid(_boss):
+		var was := _boss != null
+		_boss = get_tree().get_first_node_in_group("boss") as Boss
+		if was and _boss == null:
+			_banner.text = "STRÁŽCE PORAŽEN"
+			_banner_t = 5.0
+	_boss_box.visible = _boss != null and _boss.engaged and _boss.state != Enemy.State.DEAD
+	if _boss_box.visible:
+		_boss_name.text = _boss.display_name
+		_boss_bar.value = _boss.health.fraction()
+	if _banner_t > 0.0:
+		_banner_t -= delta
+		_banner.visible = true
+		_banner.modulate.a = clampf(_banner_t, 0.0, 1.0)
+	else:
+		_banner.visible = false
