@@ -70,3 +70,10 @@
 
 ## 1.0.2 - 2026-12-05
 - Removed the healing gourd on request (R key, HUD slot, rebinding entry, charges, sound, tests). Elder Lin's last line and the boss victory no longer mention it.
+
+## 1.1.0 - 2026-12-05
+- Controls: WASD move, Q / E / C abilities, X ultimate (all rebindable; gamepad LT / RT for C / X).
+- New ability C "Vír kosy" (Scythe Whirl): 360 degree spin, radius 3.8, 25 stamina, 8 s cooldown.
+- New ultimate X "Temný příliv" (Dark Tide): radius 10, 90 damage, 120 poise damage, invulnerable during the cast. Charges by dealing damage (0.5 per point) and slowly over time (0.6/s); resets on death. HUD slot shows the charge.
+- HUD: four ability slots with new icons; Czech ability names.
+- Tests: 169 checks (key bindings, whirl 360 degrees, ultimate gating/invulnerability/damage/charging).

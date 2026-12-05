@@ -18,7 +18,8 @@ Starts in a Czech main menu (continue / new game / load / settings / gallery / c
 | Sprint, jump, dodge | Shift, Space, Ctrl | L3, A, B |
 | Light / heavy attack | LMB / RMB | X / Y |
 | Block (tap just before a hit = parry) | F | LB |
-| Abilities (Shadow Step, Ground Slam) | Q, E | RB, D-pad down |
+| Abilities (Shadow Step, Ground Slam, Scythe Whirl) | Q, E, C | RB, D-pad down, LT |
+| Ultimate (Dark Tide, needs full charge) | X | RT |
 | Lock-on, switch target | Tab, mouse wheel | R3, D-pad left/right |
 | Interact (altar) | G | D-pad up |
 | Pause (Resume / Main menu / Quit) | Esc | Start |

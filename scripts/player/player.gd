@@ -33,10 +33,15 @@ const ATTACKS := {
 	"light3": {"dmg": 22.0, "poise": 24.0, "windup": 0.16, "active": 0.14, "recover": 0.40, "lunge": 6.0, "arc": [0.0, 0.0, 110.0, -15.0]},
 	"dashslash": {"dmg": 26.0, "poise": 26.0, "windup": 0.08, "active": 0.18, "recover": 0.30, "lunge": 24.0, "arc": [80.0, -80.0, 0.0, 0.0], "cost": 20.0, "cd": 6.0, "iframes": true},
 	"slam": {"dmg": 30.0, "poise": 40.0, "windup": 0.30, "active": 0.10, "recover": 0.50, "lunge": 0.0, "arc": [0.0, 0.0, 140.0, -30.0], "cost": 30.0, "cd": 10.0, "aoe": 4.5},
+	"whirl": {"dmg": 24.0, "poise": 32.0, "windup": 0.12, "active": 0.35, "recover": 0.40, "lunge": 0.0, "arc": [0.0, -360.0, 0.0, 0.0], "cost": 25.0, "cd": 8.0, "aoe": 3.8, "aoe_only": true},
+	"ultimate": {"dmg": 90.0, "poise": 120.0, "windup": 0.70, "active": 0.20, "recover": 0.80, "lunge": 0.0, "arc": [0.0, 0.0, 170.0, -40.0], "cost": 0.0, "iframes": true, "aoe": 10.0, "aoe_only": true},
 	"heavy": {"dmg": 34.0, "poise": 45.0, "windup": 0.42, "active": 0.16, "recover": 0.55, "lunge": 7.0, "arc": [0.0, 0.0, 130.0, -20.0]},
 }
-const ABILITIES := {"ability_1": "dashslash", "ability_2": "slam"}
-const ABILITY_NAMES := {"dashslash": "Shadow Step", "slam": "Ground Slam"}
+const ABILITIES := {"ability_1": "dashslash", "ability_2": "slam", "ability_3": "whirl", "ultimate": "ultimate"}
+const ABILITY_NAMES := {"dashslash": "Krok stínu", "slam": "Úder do země", "whirl": "Vír kosy", "ultimate": "Temný příliv"}
+const ULT_MAX := 100.0
+const ULT_PER_DAMAGE := 0.5     # ultimate charge gained per point of damage dealt
+const ULT_PASSIVE := 0.6        # ... and per second
 const PARRY_WINDOW := 0.2
 const LIGHT_CHAIN := ["light1", "light2", "light3"]
 const COMBO_RESET := 0.45
@@ -62,8 +67,10 @@ var _pose_tween: Tween
 var _rig: CameraRig
 var blocking: bool = false
 var _block_t: float = 0.0
-var _cooldowns: Dictionary = {"dashslash": 0.0, "slam": 0.0}
-var _cd_max: Dictionary = {"dashslash": 6.0, "slam": 10.0}
+var _cooldowns: Dictionary = {"dashslash": 0.0, "slam": 0.0, "whirl": 0.0}
+var _cd_max: Dictionary = {"dashslash": 6.0, "slam": 10.0, "whirl": 8.0}
+## Ultimate: charged by dealing damage (and slowly over time); press X at full charge.
+var ult_charge: float = 0.0
 var path: int = KaynPaths.Path.HUMAN
 var profile: Dictionary = KaynPaths.profile(KaynPaths.Path.HUMAN)
 var _cur_atk: Dictionary = {}
@@ -116,7 +123,7 @@ func apply_path(new_path: int) -> void:
 		body_mesh.material_override = m
 	sword_pivot.scale = profile["blade_scale"]
 	for k: String in _cd_max:
-		_cd_max[k] = float(ATTACKS[k]["cd"]) * float(profile["cd_mult"][k])
+		_cd_max[k] = float(ATTACKS[k]["cd"]) * float(profile["cd_mult"].get(k, 1.0))
 
 func _scaled_attack(name: String) -> Dictionary:
 	var a: Dictionary = (ATTACKS[name] as Dictionary).duplicate()
@@ -160,6 +167,7 @@ func _physics_process(delta: float) -> void:
 	is_sprinting = false
 	_combo_timer += delta
 	_update_stamina(delta)
+	ult_charge = minf(ULT_MAX, ult_charge + ULT_PASSIVE * delta)
 	for k: String in _cooldowns:
 		_cooldowns[k] = maxf(0.0, _cooldowns[k] - delta)
 	if lock_target != null and (not is_instance_valid(lock_target) or _target_dead(lock_target) \
@@ -218,6 +226,10 @@ func _locomotion(delta: float) -> void:
 		_try_ability("dashslash")
 	elif Input.is_action_just_pressed("ability_2"):
 		_try_ability("slam")
+	elif Input.is_action_just_pressed("ability_3"):
+		_try_ability("whirl")
+	elif Input.is_action_just_pressed("ultimate"):
+		_try_ultimate()
 	elif Input.is_action_just_pressed("light_attack"):
 		_start_attack(_next_light())
 	elif Input.is_action_just_pressed("heavy_attack"):
@@ -306,6 +318,8 @@ func cooldown_left(ability: String) -> float:
 	return _cooldowns.get(ability, 0.0)
 
 func cooldown_fraction(ability: String) -> float:
+	if ability == "ultimate":
+		return 1.0 - ult_charge / ULT_MAX
 	return cooldown_left(ability) / float(_cd_max[ability])
 
 func _try_ability(ability: String) -> void:
@@ -313,6 +327,16 @@ func _try_ability(ability: String) -> void:
 		return
 	_cooldowns[ability] = float(_cd_max[ability])
 	_start_attack(ability)
+
+func ult_ready() -> bool:
+	return ult_charge >= ULT_MAX
+
+func _try_ultimate() -> bool:
+	if not ult_ready() or state != State.LOCOMOTION or health.dead:
+		return false
+	ult_charge = 0.0
+	_start_attack("ultimate")
+	return state == State.ATTACK
 
 func _start_attack(name: String) -> void:
 	var atk: Dictionary = _scaled_attack(name)
@@ -336,7 +360,7 @@ func _start_attack(name: String) -> void:
 		dir = _model_forward()
 	_snap_face(dir)
 	_set_state(State.ATTACK)
-	Sfx.play("swing", global_position, -3.0, 0.8 if name == "heavy" or name == "slam" else 1.0)
+	Sfx.play("swing", global_position, -3.0, 0.8 if name in ["heavy", "slam", "ultimate"] else 1.0)
 	_animate_swing(atk)
 
 func _attack(delta: float) -> void:
@@ -361,7 +385,8 @@ func _attack(delta: float) -> void:
 	if _attack_t >= windup and not _attack_swing_started:
 		_attack_swing_started = true
 		if trail: trail.emitting = true
-		hitbox.begin_swing(float(atk["dmg"]), float(atk["poise"]))
+		if not atk.get("aoe_only", false):
+			hitbox.begin_swing(float(atk["dmg"]), float(atk["poise"]))
 		if atk.has("aoe"):
 			_apply_aoe(float(atk["aoe"]), float(atk["dmg"]), float(atk["poise"]))
 	if _attack_t >= windup + active and _attack_swing_started:
@@ -400,7 +425,7 @@ func _apply_aoe(radius: float, dmg: float, poise_dmg: float) -> void:
 func _finish_attack(reset_state: bool = true) -> void:
 	hitbox.end_swing()
 	if trail: trail.emitting = false
-	if _attack_name in ["dashslash"]:
+	if _attack_name in ["dashslash", "ultimate"]:
 		health.invulnerable = false
 	_combo_timer = 0.0
 	_reset_sword()
@@ -434,6 +459,7 @@ func _on_hit_landed(target: Node, amount: float) -> void:
 	Vfx.spark(tpos, Color(1.0, 0.75, 0.35))
 	Vfx.damage_number(tpos + Vector3.UP * 0.8, amount)
 	Sfx.play("hit", tpos, 0.0)
+	ult_charge = minf(ULT_MAX, ult_charge + amount * ULT_PER_DAMAGE)
 	if float(profile["lifesteal"]) > 0.0:
 		health.heal(amount * float(profile["lifesteal"]))
 	# hit-stop + camera shake for impact feedback
@@ -528,6 +554,7 @@ func respawn() -> void:
 	health.invulnerable = false
 	health.changed.emit()
 	stamina = max_stamina
+	ult_charge = 0.0
 	model.rotation_degrees.x = 0.0
 	_end_pose()
 	_set_state(State.LOCOMOTION)

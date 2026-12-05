@@ -40,6 +40,16 @@ func _draw() -> void:
 				var o := (i - 1) * 9.0
 				draw_line(Vector2(c.x - 20 + o, c.y + 18), Vector2(c.x + 14 + o, c.y - 20), ready_col, 3.0 - absf(i - 1) * 0.8, true)
 			draw_circle(Vector2(c.x + 18, c.y - 18), 3.0, Color(0.7, 0.3, 1.0) if cooldown <= 0.0 else Color(0.35, 0.25, 0.45))
+		"whirl":
+			draw_arc(c, 17.0, 0.4, TAU - 0.5, 24, ready_col, 3.5, true)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(17, -6), c + Vector2(24, 4), c + Vector2(9, 3)]), ready_col)
+			draw_arc(c, 8.0, PI, TAU + 0.6, 14, Color(ready_col, 0.6), 2.5, true)
+		"ult":
+			var uc := Color(0.75, 0.3, 1.0) if cooldown <= 0.0 else Color(0.4, 0.3, 0.5)
+			for i in 8:
+				var a := TAU * i / 8.0
+				draw_line(c + Vector2(cos(a), sin(a)) * 8.0, c + Vector2(cos(a), sin(a)) * (24.0 if i % 2 == 0 else 16.0), uc, 3.0, true)
+			draw_circle(c, 7.0, uc)
 		"slam":
 			draw_line(Vector2(c.x, c.y - 22), Vector2(c.x, c.y + 4), ready_col, 4.0, true)
 			draw_colored_polygon(PackedVector2Array([Vector2(c.x - 10, c.y), Vector2(c.x + 10, c.y), Vector2(c.x, c.y + 14)]), ready_col)

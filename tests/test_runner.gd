@@ -345,6 +345,7 @@ func _ready() -> void:
 	pm.toggle()
 	check(not pm.is_open() and not get_tree().paused, "pause menu closes and resumes")
 
+	await _ability_tests()
 	await _village_tests()
 	await _boss_tests()
 	await _scale_tests()
@@ -380,6 +381,57 @@ func _scale_tests() -> void:
 		var height := h.y - maxf(h.x, -0.2)
 		check(height >= float(sp[2]) and height <= float(sp[3]), "%s is %.2f m tall (expected %.1f-%.1f)" % [sp[0], height, sp[2], sp[3]])
 		n.free()
+
+func _ability_tests() -> void:
+	print("== Abilities Q/E/C and ultimate X")
+	for a: String in ["ability_1", "ability_2", "ability_3", "ultimate"]:
+		check(InputMap.has_action(a), "input action %s exists" % a)
+	var keys := {}
+	for a: String in ["ability_1", "ability_2", "ability_3", "ultimate"]:
+		for e in InputMap.action_get_events(a):
+			if e is InputEventKey:
+				keys[a] = (e as InputEventKey).physical_keycode
+	check(keys.get("ability_1") == KEY_Q and keys.get("ability_2") == KEY_E and keys.get("ability_3") == KEY_C and keys.get("ultimate") == KEY_X, "keys are Q / E / C / X")
+	var foe := (load("res://scenes/enemies/enemy.tscn") as PackedScene).instantiate() as Enemy
+	foe.aggressive = false
+	main.add_child(foe)
+	foe.health.max_health = 600.0
+	# C: spin hits an enemy standing BEHIND the player (360 degrees)
+	reset_player(Vector3(-25, 0.1, 25))
+	await frames(20)
+	player.stamina = 100.0
+	foe.health.health = foe.health.max_health
+	foe.global_position = Vector3(-25, 0.1, 27.5)
+	await frames(3)
+	var hp0 := foe.health.health
+	await tap_event("ability_3")
+	await frames(30)
+	check(foe.health.health < hp0, "Whirl (C) hits an enemy behind the player")
+	check(player.cooldown_left("whirl") > 6.0, "Whirl goes on cooldown")
+	# X: needs a full charge
+	await frames(40)
+	player.ult_charge = 50.0
+	await tap_event("ultimate")
+	check(player.state != Player.State.ATTACK and player.ult_charge >= 50.0, "ultimate refused below full charge")
+	player.ult_charge = Player.ULT_MAX
+	check(is_equal_approx(player.cooldown_fraction("ultimate"), 0.0), "ultimate slot reads ready at full charge")
+	foe.health.health = foe.health.max_health
+	foe.global_position = Vector3(-25, 0.1, 31.0)
+	await frames(3)
+	var hp1 := foe.health.health
+	await tap_event("ultimate")
+	await frames(2)
+	check(player.state == Player.State.ATTACK and player.ult_charge < 5.0, "ultimate (X) starts and spends the charge")
+	check(player.health.invulnerable, "ultimate grants invulnerability during the cast")
+	await frames(60)
+	check(hp1 - foe.health.health >= 60.0, "ultimate deals heavy area damage (%.0f)" % (hp1 - foe.health.health))
+	await frames(80)
+	check(not player.health.invulnerable and player.state == Player.State.LOCOMOTION, "player is vulnerable and free again after the ultimate")
+	# charge builds from damage dealt
+	player.ult_charge = 0.0
+	player._on_hit_landed(foe, 20.0)
+	check(player.ult_charge >= 9.0, "dealing damage charges the ultimate")
+	foe.queue_free()
 
 func _boss_tests() -> void:
 	print("== Gate guardian boss")

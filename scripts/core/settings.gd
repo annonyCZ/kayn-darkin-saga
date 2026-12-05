@@ -195,6 +195,8 @@ func _register_defaults() -> void:
 		"block": [_key(KEY_F), _pad_btn(JOY_BUTTON_LEFT_SHOULDER)],
 		"ability_1": [_key(KEY_Q), _pad_btn(JOY_BUTTON_RIGHT_SHOULDER)],
 		"ability_2": [_key(KEY_E), _pad_btn(JOY_BUTTON_DPAD_DOWN)],
+		"ability_3": [_key(KEY_C), _pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)],
+		"ultimate": [_key(KEY_X), _pad_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)],
 		"lock_on": [_key(KEY_TAB), _pad_btn(JOY_BUTTON_RIGHT_STICK)],
 		"target_next": [_mouse(MOUSE_BUTTON_WHEEL_DOWN), _pad_btn(JOY_BUTTON_DPAD_RIGHT)],
 		"target_prev": [_mouse(MOUSE_BUTTON_WHEEL_UP), _pad_btn(JOY_BUTTON_DPAD_LEFT)],

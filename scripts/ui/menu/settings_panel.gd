@@ -7,7 +7,7 @@ const BIND_ACTIONS: Array = [
 	["move_forward", "Pohyb vpřed"], ["move_back", "Pohyb vzad"], ["move_left", "Pohyb vlevo"],
 	["move_right", "Pohyb vpravo"], ["sprint", "Sprint"], ["jump", "Skok"], ["dodge", "Úhyb"],
 	["light_attack", "Lehký útok"], ["heavy_attack", "Těžký útok"], ["block", "Blok"],
-	["ability_1", "Schopnost 1"], ["ability_2", "Schopnost 2"], ["lock_on", "Zaměřit cíl"],
+	["ability_1", "Schopnost 1"], ["ability_2", "Schopnost 2"], ["ability_3", "Schopnost 3"], ["ultimate", "Ultimátní schopnost"], ["lock_on", "Zaměřit cíl"],
 	["interact", "Interakce"],
 ]
 const SCALES: Array[float] = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
