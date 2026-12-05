@@ -1,13 +1,12 @@
 class_name VillageElder
 extends Area3D
-## Elder Lin: a robed NPC on the plaza. Interact (G) to talk; at the end he refills the player's healing
-## gourd. Model is built from primitives (robe, hood, beard, staff) - no external assets.
+## Elder Lin: a robed NPC on the plaza. Interact (G) to talk. Model is built from primitives (robe, hood, beard, staff) - no external assets.
 
 const LINES: Array[String] = [
 	"Cizinče... ten pach popela znám. Neseš s sebou stín, který není tvůj.",
 	"Tohle údolí kdysi patřilo rolníkům. Pak přišly Schránky - prázdné slupky, které chodí a nikdy nespí.",
 	"Oltář na planině chce svou cenu. Až si vybereš cestu, zpátky už nepůjdeš.",
-	"Vem si tuhle tykev. Naplnil jsem ji hořkým odvarem, aby ti zavřel rány. Vrať se, až bude prázdná.",
+	"Dávej na sebe pozor, cizinče. Strážce brány stojí mezi tebou a údolím, a nikdo se ještě nevrátil, aby o něm vyprávěl.",
 ]
 
 var _player_inside: bool = false
@@ -80,10 +79,6 @@ func talk() -> bool:
 func _on_done() -> void:
 	_talking = false
 	talked += 1
-	var pl := get_tree().get_first_node_in_group("player") as Player
-	if pl != null:
-		pl.refill_gourd()
-		Sfx.play("heal", pl.global_position, -4.0)
 
 func _build_model() -> void:
 	var robe := StandardMaterial3D.new(); robe.albedo_color = Color(0.2, 0.17, 0.15); robe.roughness = 0.9

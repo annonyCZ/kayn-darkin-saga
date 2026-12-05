@@ -421,12 +421,10 @@ func _boss_tests() -> void:
 	check(player.health.health == player.health.max_health, "jumping over the slam avoids it")
 	player.global_position = Vector3(0, 0.1, 10)
 	b.state = Enemy.State.IDLE
-	# defeat is saved and refills the gourd
-	player.gourd_charges = 0
+	# defeat is saved
 	b.health.take_damage(99999.0, 0.0, player)
 	await frames(3)
 	check(b.state == Enemy.State.DEAD and gs.boss_defeated, "boss death marks the campaign progress")
-	check(player.gourd_charges == player.gourd_max, "victory refills the gourd")
 	gs.boss_defeated = false
 	for n in get_tree().root.get_children():
 		if n is DialogueBox:
@@ -654,27 +652,11 @@ func _village_tests() -> void:
 		check(v.elder.talk(), "elder starts a dialogue")
 		var box := get_tree().root.get_children().filter(func(n: Node) -> bool: return n is DialogueBox)
 		check(box.size() == 1, "dialogue box is open")
-		player.gourd_charges = 0
 		for i in VillageElder.LINES.size():
 			(box[0] as DialogueBox).advance()
 		await frames(2)
 		check(not is_instance_valid(box[0]) or (box[0] as Node).is_queued_for_deletion(), "dialogue closes after the last line")
-		check(player.gourd_charges == player.gourd_max, "elder refills the healing gourd")
 		v.elder._player_inside = false
-	# healing gourd
-	player.health.health = player.health.max_health * 0.3
-	player.gourd_charges = 3
-	check(player.use_gourd() and player.gourd_charges == 2, "gourd drink spends a charge")
-	check(not player.use_gourd(), "cannot drink twice at once")
-	await get_tree().create_timer(1.3).timeout
-	check(player.health.fraction() > 0.7, "gourd heals ~45%% over a second (%.2f)" % player.health.fraction())
-	player.health.health = player.health.max_health
-	check(not player.use_gourd() and player.gourd_charges == 2, "gourd is not wasted at full health")
-	player.health.health = player.health.max_health * 0.5
-	player.gourd_charges = 0
-	check(not player.use_gourd(), "empty gourd does nothing")
-	player.health.health = player.health.max_health
-	player.refill_gourd()
 	check(v.house_count >= 6, "village has %d houses" % v.house_count)
 	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
 	# A ray from the side hits the house (solid), a ray through the gate opening does not.

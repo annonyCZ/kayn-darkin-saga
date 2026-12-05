@@ -67,3 +67,6 @@
 
 ## 1.0.1 - 2026-12-05
 - Characters reduced to plain blockouts at true scale (`SIMPLE_MODELS` in tools/build_scenes.gd; the detailed dress-up code stays and can be switched back): player 1.84 m, Husk 1.7-1.9 m, boss 3.5 m. Rig, animations and hitboxes unchanged. New scale tests (162 checks).
+
+## 1.0.2 - 2026-12-05
+- Removed the healing gourd on request (R key, HUD slot, rebinding entry, charges, sound, tests). Elder Lin's last line and the boss victory no longer mention it.

@@ -70,7 +70,7 @@ func _ready() -> void:
 	_target_box.add_child(_target_hp)
 
 	_hint = Label.new()
-	_hint.text = "WASD pohyb  |  Shift sprint  |  Mezerník skok  |  Ctrl úhyb  |  LMB lehký útok  |  PMB těžký  |  F blok (těsně před zásahem = odražení)  |  Q/E schopnosti  |  R tykev  |  G interakce  |  Tab zaměření  |  Esc pauza"
+	_hint.text = "WASD pohyb  |  Shift sprint  |  Mezerník skok  |  Ctrl úhyb  |  LMB lehký útok  |  PMB těžký  |  F blok (těsně před zásahem = odražení)  |  Q/E schopnosti  |  G interakce  |  Tab zaměření  |  Esc pauza"
 	_hint.position = Vector2(24, 0)
 	_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_hint.position = Vector2(24, -34)
@@ -94,15 +94,13 @@ func _ready() -> void:
 	ab.offset_bottom = -44
 	ab.add_theme_constant_override("separation", 16)
 	root.add_child(ab)
-	for key: String in ["gourd", "dashslash", "slam"]:
+	for key: String in ["dashslash", "slam"]:
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 4)
-		var slot := AbilitySlot.new({"gourd": "R", "dashslash": "Q", "slam": "E"}[key], {"gourd": "gourd", "dashslash": "dash", "slam": "slam"}[key])
-		if key == "gourd":
-			slot.count = 3
+		var slot := AbilitySlot.new({"dashslash": "Q", "slam": "E"}[key], {"dashslash": "dash", "slam": "slam"}[key])
 		col.add_child(slot)
 		var lbl := Label.new()
-		lbl.text = "Léčivá tykev" if key == "gourd" else {"dashslash": "Krok stínu", "slam": "Úder do země"}[key]
+		lbl.text = {"dashslash": "Krok stínu", "slam": "Úder do země"}[key]
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.add_theme_font_size_override("font_size", 14)
 		lbl.modulate = Color(1, 1, 1, 0.75)
@@ -159,12 +157,7 @@ func _process(_delta: float) -> void:
 	_st.value = _player.stamina / _player.max_stamina
 	_path_label.text = String(_player.profile["name"])
 	for key: String in _slots:
-		if key == "gourd":
-			var gs := _slots[key] as AbilitySlot
-			gs.count = _player.gourd_charges
-			gs.set_cooldown(1.0 if _player.gourd_charges == 0 else 0.0)
-		else:
-			(_slots[key] as AbilitySlot).set_cooldown(_player.cooldown_fraction(key))
+		(_slots[key] as AbilitySlot).set_cooldown(_player.cooldown_fraction(key))
 	_update_boss(get_process_delta_time())
 	_hint_age += get_process_delta_time()
 	_hint.modulate.a = 0.7 * clampf((24.0 - _hint_age) / 4.0, 0.0, 1.0)

@@ -57,9 +57,6 @@ func _on_killed(_e: Enemy) -> void:
 	if gs != null:
 		gs.boss_defeated = true
 		gs.save_game()
-	var pl := get_tree().get_first_node_in_group("player") as Player
-	if pl != null:
-		pl.refill_gourd()
 	boss_defeated.emit()
 	await get_tree().create_timer(2.0).timeout
 	if is_inside_tree():
