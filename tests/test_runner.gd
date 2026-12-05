@@ -236,13 +236,13 @@ func _ready() -> void:
 	var targets: Array = [main.get_node("Enemy0"), main.get_node("Enemy1")]
 	for t: Enemy in targets:
 		t.health.health = t.health.max_health
-		t.global_position = Vector3(-30 + targets.find(t) * 2.0, 0.1, 30)
+		t.global_position = Vector3(-29, 0.1, 27.0 - targets.find(t) * 3.0)   # one 3 m, one 6 m ahead
 	reset_player(Vector3(-29, 0.1, 30))
 	await frames(10)
 	player.stamina = 100.0
 	await tap_event("ability_2")
-	await frames(30)
-	check(targets.all(func(t: Enemy) -> bool: return t.health.health < t.health.max_health), "Ground Slam hits every enemy in radius")
+	await frames(50)
+	check(targets.all(func(t: Enemy) -> bool: return t.health.health < t.health.max_health), "Blade's Reach (E) hits every enemy in the line")
 
 	print("== Dodge i-frames avoid damage")
 	reset_player(Vector3(0, 0.1, 10))
@@ -290,7 +290,7 @@ func _ready() -> void:
 	check(is_equal_approx(player.health.max_health, base_hp * 1.3), "Rhaast: +30% max health")
 	var sc: Dictionary = player._scaled_attack("light1")
 	check(is_equal_approx(sc["dmg"], 12.0 * 1.35) and is_equal_approx(sc["recover"], 0.26 * 1.15), "Rhaast: stronger, slower attacks")
-	check(is_equal_approx(player._cd_max["slam"], 6.0), "Rhaast: Ground Slam cooldown -40%")
+	check(is_equal_approx(player._cd_max["reach"], 6.0), "Rhaast: Blade's Reach cooldown -40%")
 	player.health.health = 50.0
 	player._on_hit_landed(dummy, 20.0)
 	check(is_equal_approx(player.health.health, 53.0), "Rhaast: heals 15% of damage dealt")
@@ -383,7 +383,7 @@ func _scale_tests() -> void:
 		n.free()
 
 func _ability_tests() -> void:
-	print("== Abilities Q/E/C and ultimate X")
+	print("== Abilities Q/E/C/X (Kayn kit)")
 	for a: String in ["ability_1", "ability_2", "ability_3", "ultimate"]:
 		check(InputMap.has_action(a), "input action %s exists" % a)
 	var keys := {}
@@ -392,46 +392,60 @@ func _ability_tests() -> void:
 			if e is InputEventKey:
 				keys[a] = (e as InputEventKey).physical_keycode
 	check(keys.get("ability_1") == KEY_Q and keys.get("ability_2") == KEY_E and keys.get("ability_3") == KEY_C and keys.get("ultimate") == KEY_X, "keys are Q / E / C / X")
+	for k: String in player._cooldowns:
+		player._cooldowns[k] = 0.0
+	# X without a target in range does nothing and costs no cooldown
+	reset_player(Vector3(-25, 0.1, 25))
+	await frames(20)
+	await tap_event("ultimate")
+	check(player.state == Player.State.LOCOMOTION and player.cooldown_left("trespass") == 0.0, "Umbral Trespass needs a target (no cooldown spent)")
 	var foe := (load("res://scenes/enemies/enemy.tscn") as PackedScene).instantiate() as Enemy
 	foe.aggressive = false
 	main.add_child(foe)
 	foe.health.max_health = 600.0
-	# C: spin hits an enemy standing BEHIND the player (360 degrees)
+	foe.health.health = 600.0
+	# Q: the closing spin adds bonus damage based on the target's max health
+	foe.global_position = Vector3(-25, 0.1, 27.0)
+	await frames(3)
+	player._apply_aoe(5.0, 10.0, 0.0, Player.ATTACKS["dashslash"]["end_pct"])
+	check(is_equal_approx(600.0 - foe.health.health, 10.0 + 600.0 * 0.04), "Reaping Slash spin adds %% max-health damage (%.1f)" % (600.0 - foe.health.health))
+	# E: slow on hit
+	foe.health.health = 600.0
+	foe.global_position = Vector3(-25, 0.1, 21.0)
+	await frames(3)
 	reset_player(Vector3(-25, 0.1, 25))
-	await frames(20)
 	player.stamina = 100.0
-	foe.health.health = foe.health.max_health
-	foe.global_position = Vector3(-25, 0.1, 27.5)
-	await frames(3)
-	var hp0 := foe.health.health
+	await tap_event("ability_2")
+	await frames(50)
+	check(foe.health.health < 600.0 and foe._speed_now() < foe.move_speed, "Blade's Reach damages and slows")
+	# C: Shadow Step
+	reset_player(Vector3(-25, 0.1, 25))
+	player.stamina = 100.0
+	await frames(5)
 	await tap_event("ability_3")
-	await frames(30)
-	check(foe.health.health < hp0, "Whirl (C) hits an enemy behind the player")
-	check(player.cooldown_left("whirl") > 6.0, "Whirl goes on cooldown")
-	# X: needs a full charge
-	await frames(40)
-	player.ult_charge = 50.0
-	await tap_event("ultimate")
-	check(player.state != Player.State.ATTACK and player.ult_charge >= 50.0, "ultimate refused below full charge")
-	player.ult_charge = Player.ULT_MAX
-	check(is_equal_approx(player.cooldown_fraction("ultimate"), 0.0), "ultimate slot reads ready at full charge")
-	foe.health.health = foe.health.max_health
-	foe.global_position = Vector3(-25, 0.1, 31.0)
-	await frames(3)
+	check(player.umbra_t > 2.5 and (player.collision_mask & 4) == 0, "Shadow Step (C): buff on, passes through enemies")
+	check(player.cooldown_left("umbra") > 5.0 and player.stamina < 90.0, "Shadow Step costs stamina and goes on cooldown")
+	player.umbra_t = 0.03
+	await frames(6)
+	check((player.collision_mask & 4) != 0 and player.umbra_t == 0.0, "Shadow Step ends and enemy collision returns")
+	# X: Umbral Trespass
+	reset_player(Vector3(-25, 0.1, 25))
+	foe.health.health = 600.0
+	foe.global_position = Vector3(-25, 0.1, 19.0)
+	await frames(5)
 	var hp1 := foe.health.health
 	await tap_event("ultimate")
 	await frames(2)
-	check(player.state == Player.State.ATTACK and player.ult_charge < 5.0, "ultimate (X) starts and spends the charge")
-	check(player.health.invulnerable, "ultimate grants invulnerability during the cast")
-	await frames(60)
-	check(hp1 - foe.health.health >= 60.0, "ultimate deals heavy area damage (%.0f)" % (hp1 - foe.health.health))
-	await frames(80)
-	check(not player.health.invulnerable and player.state == Player.State.LOCOMOTION, "player is vulnerable and free again after the ultimate")
-	# charge builds from damage dealt
-	player.ult_charge = 0.0
-	player._on_hit_landed(foe, 20.0)
-	check(player.ult_charge >= 9.0, "dealing damage charges the ultimate")
+	check(player.state == Player.State.TRESPASS and player.health.invulnerable and not player.model.visible, "Umbral Trespass: hides inside the target, untargetable")
+	check(player.cooldown_left("trespass") > 30.0, "Umbral Trespass goes on a long cooldown")
+	await frames(40)
+	await tap_event("ultimate")
+	await frames(2)
+	check(player.state == Player.State.LOCOMOTION and not player.health.invulnerable and player.model.visible, "recasting X surfaces early")
+	check(hp1 - foe.health.health >= 150.0, "Umbral Trespass bursts out for heavy damage (%.0f)" % (hp1 - foe.health.health))
+	check(player.global_position.distance_to(foe.global_position) < 4.0, "player re-emerges next to the target")
 	foe.queue_free()
+	player.global_position = Vector3(0, 0.1, 10)
 
 func _boss_tests() -> void:
 	print("== Gate guardian boss")

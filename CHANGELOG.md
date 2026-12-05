@@ -77,3 +77,13 @@
 - New ultimate X "Temný příliv" (Dark Tide): radius 10, 90 damage, 120 poise damage, invulnerable during the cast. Charges by dealing damage (0.5 per point) and slowly over time (0.6/s); resets on death. HUD slot shows the charge.
 - HUD: four ability slots with new icons; Czech ability names.
 - Tests: 169 checks (key bindings, whirl 360 degrees, ultimate gating/invulnerability/damage/charging).
+
+## 1.2.0 - 2026-12-05
+- Abilities reworked to follow the *mechanics* of Kayn from League of Legends (fan-made, own Czech names, no Riot assets or text):
+  - Q Žnoucí sek: dash with i-frames hitting what you pass through, then a closing spin around you with bonus damage of 4 % of target max health.
+  - E Dosah čepele: delayed long line in front with a violet telegraph; slows (fading) what it hits. Rhaast: also launches and staggers; Shadow Assassin: 30 % longer.
+  - C Stínový krok: 3 s of +35 % speed, ghosted (no collision with enemies). Shadow Assassin: 3.5 s and +50 % speed; Rhaast: regenerates 4 %/s. Does NOT phase through walls (not implemented).
+  - X Temné pronikání: target = locked enemy or nearest within 16 m; you vanish inside it (untargetable) for 1.8 s (press X again after 0.5 s to surface early), then burst out for 110 + 12 % max health. Rhaast heals 40 % of it, Shadow Assassin refreshes Q and E. 40 s cooldown; nothing happens without a target.
+  - Removed the charge-based ultimate and the Whirl added in 1.1.0.
+- Enemies can be slowed (`Enemy.apply_slow`).
+- Tests: 171 checks.

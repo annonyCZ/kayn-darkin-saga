@@ -40,16 +40,21 @@ func _draw() -> void:
 				var o := (i - 1) * 9.0
 				draw_line(Vector2(c.x - 20 + o, c.y + 18), Vector2(c.x + 14 + o, c.y - 20), ready_col, 3.0 - absf(i - 1) * 0.8, true)
 			draw_circle(Vector2(c.x + 18, c.y - 18), 3.0, Color(0.7, 0.3, 1.0) if cooldown <= 0.0 else Color(0.35, 0.25, 0.45))
-		"whirl":
-			draw_arc(c, 17.0, 0.4, TAU - 0.5, 24, ready_col, 3.5, true)
-			draw_colored_polygon(PackedVector2Array([c + Vector2(17, -6), c + Vector2(24, 4), c + Vector2(9, 3)]), ready_col)
-			draw_arc(c, 8.0, PI, TAU + 0.6, 14, Color(ready_col, 0.6), 2.5, true)
-		"ult":
+		"reach":
+			draw_line(Vector2(c.x - 22, c.y + 18), Vector2(c.x + 22, c.y - 18), ready_col, 4.0, true)
+			draw_arc(Vector2(c.x - 4, c.y + 6), 20.0, -PI * 0.85, -PI * 0.15, 16, Color(ready_col, 0.6), 2.5, true)
+			draw_circle(Vector2(c.x + 22, c.y - 18), 3.0, Color(0.7, 0.3, 1.0) if cooldown <= 0.0 else Color(0.35, 0.25, 0.45))
+		"umbra":
+			draw_circle(Vector2(c.x, c.y - 10), 8.0, Color(ready_col, 0.9))
+			draw_colored_polygon(PackedVector2Array([Vector2(c.x - 13, c.y + 20), Vector2(c.x + 13, c.y + 20), Vector2(c.x + 9, c.y - 2), Vector2(c.x - 9, c.y - 2)]), Color(ready_col, 0.55))
+			draw_arc(Vector2(c.x, c.y + 6), 22.0, PI * 0.1, PI * 0.9, 12, Color(0.7, 0.3, 1.0), 2.0, true)
+		"trespass":
 			var uc := Color(0.75, 0.3, 1.0) if cooldown <= 0.0 else Color(0.4, 0.3, 0.5)
-			for i in 8:
-				var a := TAU * i / 8.0
-				draw_line(c + Vector2(cos(a), sin(a)) * 8.0, c + Vector2(cos(a), sin(a)) * (24.0 if i % 2 == 0 else 16.0), uc, 3.0, true)
-			draw_circle(c, 7.0, uc)
+			draw_arc(c, 20.0, 0.0, TAU, 24, uc, 3.0, true)
+			draw_arc(c, 11.0, 0.0, TAU, 18, Color(uc, 0.7), 2.5, true)
+			draw_circle(c, 4.0, uc)
+			draw_line(c + Vector2(-26, 0), c + Vector2(-14, 0), uc, 2.5, true)
+			draw_line(c + Vector2(26, 0), c + Vector2(14, 0), uc, 2.5, true)
 		"slam":
 			draw_line(Vector2(c.x, c.y - 22), Vector2(c.x, c.y + 4), ready_col, 4.0, true)
 			draw_colored_polygon(PackedVector2Array([Vector2(c.x - 10, c.y), Vector2(c.x + 10, c.y), Vector2(c.x, c.y + 14)]), ready_col)

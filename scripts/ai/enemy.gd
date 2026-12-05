@@ -27,6 +27,9 @@ var _t: float = 0.0
 var _player: Node3D
 var _tween: Tween
 var _repath: float = 0.0
+var _slow_f: float = 1.0     # move-speed factor at the start of a slow
+var _slow_t: float = 0.0
+var _slow_dur: float = 1.0
 
 @onready var agent: NavigationAgent3D = get_node_or_null("Agent")
 @onready var health: HealthComponent = $Health
@@ -45,6 +48,17 @@ func _ready() -> void:
 	_mat = (body_mesh.get_active_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
 	body_mesh.material_override = _mat
 	_rest_weapon()
+
+## Slow that fades out: starts at `factor` of normal speed and returns to 1.0 over `duration`.
+func apply_slow(factor: float, duration: float) -> void:
+	_slow_f = clampf(factor, 0.1, 1.0)
+	_slow_t = duration
+	_slow_dur = maxf(duration, 0.01)
+
+func _speed_now() -> float:
+	if _slow_t <= 0.0:
+		return move_speed
+	return move_speed * lerpf(1.0, _slow_f, _slow_t / _slow_dur)
 
 func _set_state(s: State) -> void:
 	state = s
@@ -77,6 +91,7 @@ func _face(dir: Vector3, delta: float, rate: float = 10.0) -> void:
 
 func _physics_process(delta: float) -> void:
 	_t += delta
+	_slow_t = maxf(0.0, _slow_t - delta)
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	var to_p := _flat_to_player()
@@ -91,8 +106,8 @@ func _physics_process(delta: float) -> void:
 				_set_state(State.IDLE)
 			elif dist > attack_range * 0.9:
 				var d := _chase_dir(to_p, delta)
-				velocity.x = d.x * move_speed
-				velocity.z = d.z * move_speed
+				velocity.x = d.x * _speed_now()
+				velocity.z = d.z * _speed_now()
 				_face(d, delta)
 			else:
 				_brake(delta)

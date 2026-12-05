@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## Third-person action player (placeholder Kayn). Shared foundation for later
 ## Kayn/Aatrox variants: movement, stamina, dodge, light/heavy combo, lock-on.
 
-enum State { LOCOMOTION, ATTACK, DODGE, STAGGER, DEAD }
+enum State { LOCOMOTION, ATTACK, DODGE, STAGGER, DEAD, TRESPASS }
 
 signal stamina_changed
 signal lock_target_changed(target: Node3D)
@@ -31,17 +31,19 @@ const ATTACKS := {
 	"light1": {"dmg": 12.0, "poise": 12.0, "windup": 0.10, "active": 0.12, "recover": 0.26, "lunge": 4.0, "arc": [75.0, -75.0, 0.0, 0.0]},
 	"light2": {"dmg": 14.0, "poise": 14.0, "windup": 0.10, "active": 0.12, "recover": 0.26, "lunge": 4.0, "arc": [-75.0, 75.0, 0.0, 0.0]},
 	"light3": {"dmg": 22.0, "poise": 24.0, "windup": 0.16, "active": 0.14, "recover": 0.40, "lunge": 6.0, "arc": [0.0, 0.0, 110.0, -15.0]},
-	"dashslash": {"dmg": 26.0, "poise": 26.0, "windup": 0.08, "active": 0.18, "recover": 0.30, "lunge": 24.0, "arc": [80.0, -80.0, 0.0, 0.0], "cost": 20.0, "cd": 6.0, "iframes": true},
-	"slam": {"dmg": 30.0, "poise": 40.0, "windup": 0.30, "active": 0.10, "recover": 0.50, "lunge": 0.0, "arc": [0.0, 0.0, 140.0, -30.0], "cost": 30.0, "cd": 10.0, "aoe": 4.5},
-	"whirl": {"dmg": 24.0, "poise": 32.0, "windup": 0.12, "active": 0.35, "recover": 0.40, "lunge": 0.0, "arc": [0.0, -360.0, 0.0, 0.0], "cost": 25.0, "cd": 8.0, "aoe": 3.8, "aoe_only": true},
-	"ultimate": {"dmg": 90.0, "poise": 120.0, "windup": 0.70, "active": 0.20, "recover": 0.80, "lunge": 0.0, "arc": [0.0, 0.0, 170.0, -40.0], "cost": 0.0, "iframes": true, "aoe": 10.0, "aoe_only": true},
+	"dashslash": {"dmg": 24.0, "poise": 24.0, "windup": 0.08, "active": 0.18, "recover": 0.34, "lunge": 24.0, "arc": [80.0, -80.0, 0.0, 0.0], "cost": 20.0, "cd": 6.0, "iframes": true, "end_aoe": 3.4, "end_pct": 0.04},
+	"reach": {"dmg": 32.0, "poise": 36.0, "windup": 0.50, "active": 0.12, "recover": 0.45, "lunge": 0.0, "arc": [0.0, 0.0, 150.0, -30.0], "cost": 30.0, "cd": 10.0, "line": [8.0, 1.5], "aoe_only": true},
 	"heavy": {"dmg": 34.0, "poise": 45.0, "windup": 0.42, "active": 0.16, "recover": 0.55, "lunge": 7.0, "arc": [0.0, 0.0, 130.0, -20.0]},
 }
-const ABILITIES := {"ability_1": "dashslash", "ability_2": "slam", "ability_3": "whirl", "ultimate": "ultimate"}
-const ABILITY_NAMES := {"dashslash": "Krok stínu", "slam": "Úder do země", "whirl": "Vír kosy", "ultimate": "Temný příliv"}
-const ULT_MAX := 100.0
-const ULT_PER_DAMAGE := 0.5     # ultimate charge gained per point of damage dealt
-const ULT_PASSIVE := 0.6        # ... and per second
+const ABILITIES := {"ability_1": "dashslash", "ability_2": "reach", "ability_3": "umbra", "ultimate": "trespass"}
+const ABILITY_NAMES := {"dashslash": "Žnoucí sek", "reach": "Dosah čepele", "umbra": "Stínový krok", "trespass": "Temné pronikání"}
+const COOLDOWNS := {"dashslash": 6.0, "reach": 10.0, "umbra": 14.0, "trespass": 40.0}
+const UMBRA_TIME := 3.0
+const UMBRA_COST := 15.0
+const TRESPASS_RANGE := 16.0
+const TRESPASS_TIME := 1.8
+const TRESPASS_DAMAGE := 110.0
+const TRESPASS_PCT := 0.12      # extra damage as a fraction of the target's max health
 const PARRY_WINDOW := 0.2
 const LIGHT_CHAIN := ["light1", "light2", "light3"]
 const COMBO_RESET := 0.45
@@ -67,10 +69,13 @@ var _pose_tween: Tween
 var _rig: CameraRig
 var blocking: bool = false
 var _block_t: float = 0.0
-var _cooldowns: Dictionary = {"dashslash": 0.0, "slam": 0.0, "whirl": 0.0}
-var _cd_max: Dictionary = {"dashslash": 6.0, "slam": 10.0, "whirl": 8.0}
-## Ultimate: charged by dealing damage (and slowly over time); press X at full charge.
-var ult_charge: float = 0.0
+var _cooldowns: Dictionary = {"dashslash": 0.0, "reach": 0.0, "umbra": 0.0, "trespass": 0.0}
+var _cd_max: Dictionary = COOLDOWNS.duplicate()
+## Shadow Step (C): remaining time of the speed / ghost buff.
+var umbra_t: float = 0.0
+var _tp_target: Node3D = null
+var _tp_t: float = 0.0
+var _tp_origin: Vector3 = Vector3.ZERO
 var path: int = KaynPaths.Path.HUMAN
 var profile: Dictionary = KaynPaths.profile(KaynPaths.Path.HUMAN)
 var _cur_atk: Dictionary = {}
@@ -123,7 +128,7 @@ func apply_path(new_path: int) -> void:
 		body_mesh.material_override = m
 	sword_pivot.scale = profile["blade_scale"]
 	for k: String in _cd_max:
-		_cd_max[k] = float(ATTACKS[k]["cd"]) * float(profile["cd_mult"].get(k, 1.0))
+		_cd_max[k] = float(COOLDOWNS[k]) * float(profile["cd_mult"].get(k, 1.0))
 
 func _scaled_attack(name: String) -> Dictionary:
 	var a: Dictionary = (ATTACKS[name] as Dictionary).duplicate()
@@ -167,7 +172,7 @@ func _physics_process(delta: float) -> void:
 	is_sprinting = false
 	_combo_timer += delta
 	_update_stamina(delta)
-	ult_charge = minf(ULT_MAX, ult_charge + ULT_PASSIVE * delta)
+	_update_umbra(delta)
 	for k: String in _cooldowns:
 		_cooldowns[k] = maxf(0.0, _cooldowns[k] - delta)
 	if lock_target != null and (not is_instance_valid(lock_target) or _target_dead(lock_target) \
@@ -179,6 +184,7 @@ func _physics_process(delta: float) -> void:
 		State.DODGE: _dodge(delta)
 		State.STAGGER: _stagger(delta)
 		State.DEAD: _dead(delta)
+		State.TRESPASS: _trespass(delta)
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	_prev_vy = velocity.y
@@ -202,6 +208,8 @@ func _locomotion(delta: float) -> void:
 		sword_pivot.rotation_degrees = Vector3(70.0, 0.0, 0.0) if blocking else Vector3(0.0, 40.0, 0.0)
 	var sprinting := Input.is_action_pressed("sprint") and dir != Vector3.ZERO and stamina > 1.0 and not blocking
 	var speed := (SPRINT_SPEED if sprinting else RUN_SPEED) * float(profile["speed_mult"])
+	if umbra_t > 0.0:
+		speed *= 1.5 if path == KaynPaths.Path.SHADOW_ASSASSIN else 1.35
 	if blocking:
 		speed *= 0.5
 	is_sprinting = sprinting
@@ -225,11 +233,11 @@ func _locomotion(delta: float) -> void:
 	elif Input.is_action_just_pressed("ability_1"):
 		_try_ability("dashslash")
 	elif Input.is_action_just_pressed("ability_2"):
-		_try_ability("slam")
+		_try_ability("reach")
 	elif Input.is_action_just_pressed("ability_3"):
-		_try_ability("whirl")
+		_try_umbra()
 	elif Input.is_action_just_pressed("ultimate"):
-		_try_ultimate()
+		_try_trespass()
 	elif Input.is_action_just_pressed("light_attack"):
 		_start_attack(_next_light())
 	elif Input.is_action_just_pressed("heavy_attack"):
@@ -318,8 +326,6 @@ func cooldown_left(ability: String) -> float:
 	return _cooldowns.get(ability, 0.0)
 
 func cooldown_fraction(ability: String) -> float:
-	if ability == "ultimate":
-		return 1.0 - ult_charge / ULT_MAX
 	return cooldown_left(ability) / float(_cd_max[ability])
 
 func _try_ability(ability: String) -> void:
@@ -328,15 +334,116 @@ func _try_ability(ability: String) -> void:
 	_cooldowns[ability] = float(_cd_max[ability])
 	_start_attack(ability)
 
-func ult_ready() -> bool:
-	return ult_charge >= ULT_MAX
-
-func _try_ultimate() -> bool:
-	if not ult_ready() or state != State.LOCOMOTION or health.dead:
+## Shadow Step (C): short speed boost, ghosted (walks through enemies); Rhaast regenerates while it lasts.
+func _try_umbra() -> bool:
+	if _cooldowns["umbra"] > 0.0 or state != State.LOCOMOTION or health.dead or not _spend_stamina(UMBRA_COST):
 		return false
-	ult_charge = 0.0
-	_start_attack("ultimate")
-	return state == State.ATTACK
+	_cooldowns["umbra"] = float(_cd_max["umbra"])
+	umbra_t = UMBRA_TIME + (0.5 if path == KaynPaths.Path.SHADOW_ASSASSIN else 0.0)
+	collision_mask = 1          # no longer collides with enemies
+	_set_ghost(0.55)
+	Sfx.play("dodge", global_position, 0.0, 0.7)
+	Vfx.dust(global_position, 10, 1.2)
+	return true
+
+func _update_umbra(delta: float) -> void:
+	if umbra_t <= 0.0:
+		return
+	umbra_t = maxf(0.0, umbra_t - delta)
+	if path == KaynPaths.Path.RHAAST and not health.dead:
+		health.heal(health.max_health * 0.04 * delta)
+	if umbra_t <= 0.0:
+		collision_mask = 1 | 4
+		_set_ghost(0.0)
+
+func _set_ghost(amount: float) -> void:
+	for n in model.find_children("*", "GeometryInstance3D", true, false):
+		if String(n.name) != "Trail":
+			(n as GeometryInstance3D).transparency = amount
+
+## Nearest living enemy (or the locked target) within range.
+func _trespass_target() -> Node3D:
+	if lock_target != null and is_instance_valid(lock_target) and not _target_dead(lock_target) \
+			and global_position.distance_to(lock_target.global_position) <= TRESPASS_RANGE:
+		return lock_target
+	var best: Node3D = null
+	var bd := TRESPASS_RANGE
+	for n in get_tree().get_nodes_in_group("enemy"):
+		var e := n as Node3D
+		if e == null or _target_dead(e):
+			continue
+		var d := global_position.distance_to(e.global_position)
+		if d <= bd:
+			bd = d
+			best = e
+	return best
+
+## Temné pronikání (X): slip into a target, untargetable for TRESPASS_TIME, then burst out for heavy damage.
+## Pressing X again after a moment surfaces early. No target in range: nothing happens and no cooldown.
+func _try_trespass() -> bool:
+	if _cooldowns["trespass"] > 0.0 or state != State.LOCOMOTION or health.dead:
+		return false
+	var t := _trespass_target()
+	if t == null:
+		return false
+	_cooldowns["trespass"] = float(_cd_max["trespass"])
+	_tp_target = t
+	_tp_t = 0.0
+	_tp_origin = global_position
+	health.invulnerable = true
+	blocking = false
+	model.visible = false
+	collision_layer = 0
+	collision_mask = 1
+	velocity = Vector3.ZERO
+	Vfx.spark(global_position + Vector3.UP, Color(0.6, 0.2, 1.0), 24, 7.0)
+	Sfx.play("dodge", global_position, 2.0, 0.5)
+	_set_state(State.TRESPASS)
+	return true
+
+func _trespass(delta: float) -> void:
+	_tp_t += delta
+	velocity = Vector3.ZERO
+	if _tp_target == null or not is_instance_valid(_tp_target) or _target_dead(_tp_target):
+		_end_trespass(false)
+		return
+	global_position = _tp_target.global_position
+	if _tp_t >= TRESPASS_TIME or (_tp_t > 0.5 and Input.is_action_just_pressed("ultimate")):
+		_end_trespass(true)
+
+func _end_trespass(hit: bool) -> void:
+	var t := _tp_target
+	var out := Vector3.ZERO
+	if t != null and is_instance_valid(t):
+		out = t.global_position
+		var back := _tp_origin - out
+		back.y = 0.0
+		back = back.normalized() if back.length() > 0.1 else Vector3.BACK
+		global_position = out + back * 2.0
+		velocity = Vector3.ZERO
+	model.visible = true
+	collision_layer = 2
+	collision_mask = 1 | 4
+	health.invulnerable = false
+	_tp_target = null
+	if hit and t != null and is_instance_valid(t):
+		var h := t.get_node_or_null("Health") as HealthComponent
+		if h != null:
+			var dmg := (TRESPASS_DAMAGE + h.max_health * TRESPASS_PCT) * float(profile["damage_mult"])
+			Vfx.shockwave(out, 4.0, Color(0.7, 0.25, 1.0))
+			Vfx.dust(out, 18, 2.0)
+			Sfx.play("slam", out, 3.0, 0.8)
+			var r := _get_rig()
+			if r:
+				r.add_trauma(0.8)
+			if h.take_damage(dmg, 150.0, self):
+				_on_hit_landed(t, dmg)
+				if path == KaynPaths.Path.RHAAST:
+					health.heal(dmg * 0.4)
+				elif path == KaynPaths.Path.SHADOW_ASSASSIN:
+					_cooldowns["dashslash"] = 0.0
+					_cooldowns["reach"] = 0.0
+	_set_state(State.LOCOMOTION)
 
 func _start_attack(name: String) -> void:
 	var atk: Dictionary = _scaled_attack(name)
@@ -359,8 +466,10 @@ func _start_attack(name: String) -> void:
 	if dir == Vector3.ZERO:
 		dir = _model_forward()
 	_snap_face(dir)
+	if atk.has("line"):
+		_show_line(atk)
 	_set_state(State.ATTACK)
-	Sfx.play("swing", global_position, -3.0, 0.8 if name in ["heavy", "slam", "ultimate"] else 1.0)
+	Sfx.play("swing", global_position, -3.0, 0.8 if name in ["heavy", "reach"] else 1.0)
 	_animate_swing(atk)
 
 func _attack(delta: float) -> void:
@@ -389,10 +498,14 @@ func _attack(delta: float) -> void:
 			hitbox.begin_swing(float(atk["dmg"]), float(atk["poise"]))
 		if atk.has("aoe"):
 			_apply_aoe(float(atk["aoe"]), float(atk["dmg"]), float(atk["poise"]))
+		if atk.has("line"):
+			_apply_line(atk)
 	if _attack_t >= windup + active and _attack_swing_started:
 		_attack_swing_started = false
 		if trail: trail.emitting = false
 		hitbox.end_swing()
+		if atk.has("end_aoe"):
+			_apply_aoe(float(atk["end_aoe"]), float(atk["dmg"]) * 0.8, float(atk["poise"]) * 0.8, float(atk.get("end_pct", 0.0)))
 		if atk.get("iframes", false):
 			health.invulnerable = false
 	# cancel into dodge during recovery
@@ -408,7 +521,7 @@ func _attack(delta: float) -> void:
 	if _attack_t >= windup + active + recover:
 		_finish_attack()
 
-func _apply_aoe(radius: float, dmg: float, poise_dmg: float) -> void:
+func _apply_aoe(radius: float, dmg: float, poise_dmg: float, pct: float = 0.0) -> void:
 	Sfx.play("slam", global_position, 2.0)
 	Vfx.shockwave(global_position, radius)
 	Vfx.dust(global_position, 20, radius * 0.5)
@@ -419,13 +532,79 @@ func _apply_aoe(radius: float, dmg: float, poise_dmg: float) -> void:
 		var e := n as Node3D
 		if e and global_position.distance_to(e.global_position) <= radius:
 			var h := e.get_node_or_null("Health") as HealthComponent
-			if h and h.take_damage(dmg, poise_dmg, self):
-				_on_hit_landed(e, dmg)
+			var total := dmg + (h.max_health * pct if h else 0.0)
+			if h and h.take_damage(total, poise_dmg, self):
+				_on_hit_landed(e, total)
+
+## Blade's Reach: a long, narrow line in front of the player. Slows what it hits; as Rhaast it also launches
+## and staggers; as Shadow Assassin it reaches further.
+func _line_params(atk: Dictionary) -> Vector2:
+	var p: Array = atk["line"]
+	var len := float(p[0]) * (1.3 if path == KaynPaths.Path.SHADOW_ASSASSIN else 1.0)
+	return Vector2(len, float(p[1]))
+
+func _apply_line(atk: Dictionary) -> void:
+	var lp := _line_params(atk)
+	var fwd := _model_forward()
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var right := fwd.cross(Vector3.UP)
+	Sfx.play("slam", global_position + fwd * 3.0, 0.0, 1.3)
+	Vfx.shockwave(global_position + fwd * lp.x * 0.5, 2.0, Color(0.75, 0.35, 1.0))
+	var r0 := _get_rig()
+	if r0:
+		r0.add_trauma(0.4)
+	for n in get_tree().get_nodes_in_group("enemy"):
+		var e := n as Node3D
+		if e == null:
+			continue
+		var d := e.global_position - global_position
+		d.y = 0.0
+		var along := d.dot(fwd)
+		if along < -0.3 or along > lp.x or absf(d.dot(right)) > lp.y:
+			continue
+		var h := e.get_node_or_null("Health") as HealthComponent
+		if h == null:
+			continue
+		var knock := path == KaynPaths.Path.RHAAST
+		if h.take_damage(float(atk["dmg"]), float(atk["poise"]) * (4.0 if knock else 1.0), self):
+			_on_hit_landed(e, float(atk["dmg"]))
+			if e.has_method("apply_slow"):
+				e.call("apply_slow", 0.45, 2.5)
+			if knock and e is CharacterBody3D:
+				(e as CharacterBody3D).velocity.y = 6.5
+
+func _show_line(atk: Dictionary) -> void:
+	var lp := _line_params(atk)
+	var fwd := _model_forward()
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(lp.y * 2.0, 0.04, lp.x)
+	mi.mesh = box
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.7, 0.25, 1.0, 0.0)
+	m.emission_enabled = true
+	m.emission = Color(0.65, 0.2, 1.0)
+	m.emission_energy_multiplier = 1.4
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.material_override = m
+	mi.top_level = true
+	add_child(mi)
+	mi.global_position = global_position + fwd * lp.x * 0.5 + Vector3.UP * 0.1
+	mi.look_at(mi.global_position + fwd, Vector3.UP)
+	var life: float = float(atk["windup"]) + float(atk["active"])
+	var tw := mi.create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.4, float(atk["windup"])).from(0.05)
+	tw.tween_property(m, "albedo_color:a", 0.0, float(atk["active"]))
+	tw.tween_callback(mi.queue_free)
 
 func _finish_attack(reset_state: bool = true) -> void:
 	hitbox.end_swing()
 	if trail: trail.emitting = false
-	if _attack_name in ["dashslash", "ultimate"]:
+	if _attack_name in ["dashslash"]:
 		health.invulnerable = false
 	_combo_timer = 0.0
 	_reset_sword()
@@ -459,7 +638,6 @@ func _on_hit_landed(target: Node, amount: float) -> void:
 	Vfx.spark(tpos, Color(1.0, 0.75, 0.35))
 	Vfx.damage_number(tpos + Vector3.UP * 0.8, amount)
 	Sfx.play("hit", tpos, 0.0)
-	ult_charge = minf(ULT_MAX, ult_charge + amount * ULT_PER_DAMAGE)
 	if float(profile["lifesteal"]) > 0.0:
 		health.heal(amount * float(profile["lifesteal"]))
 	# hit-stop + camera shake for impact feedback
@@ -554,7 +732,12 @@ func respawn() -> void:
 	health.invulnerable = false
 	health.changed.emit()
 	stamina = max_stamina
-	ult_charge = 0.0
+	umbra_t = 0.0
+	collision_layer = 2
+	collision_mask = 1 | 4
+	_set_ghost(0.0)
+	model.visible = true
+	_tp_target = null
 	model.rotation_degrees.x = 0.0
 	_end_pose()
 	_set_state(State.LOCOMOTION)

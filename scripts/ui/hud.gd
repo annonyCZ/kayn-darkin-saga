@@ -70,7 +70,7 @@ func _ready() -> void:
 	_target_box.add_child(_target_hp)
 
 	_hint = Label.new()
-	_hint.text = "WASD pohyb  |  Shift sprint  |  Mezerník skok  |  Ctrl úhyb  |  LMB lehký útok  |  PMB těžký  |  F blok (těsně před zásahem = odražení)  |  Q/E/C schopnosti  |  X ultimáta  |  G interakce  |  Tab zaměření  |  Esc pauza"
+	_hint.text = "WASD pohyb  |  Shift sprint  |  Mezerník skok  |  Ctrl úhyb  |  LMB lehký útok  |  PMB těžký  |  F blok (těsně před zásahem = odražení)  |  Q/E/C/X schopnosti  |  G interakce  |  Tab zaměření  |  Esc pauza"
 	_hint.position = Vector2(24, 0)
 	_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_hint.position = Vector2(24, -34)
@@ -94,10 +94,10 @@ func _ready() -> void:
 	ab.offset_bottom = -44
 	ab.add_theme_constant_override("separation", 16)
 	root.add_child(ab)
-	for key: String in ["dashslash", "slam", "whirl", "ultimate"]:
+	for key: String in ["dashslash", "reach", "umbra", "trespass"]:
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 4)
-		var slot := AbilitySlot.new({"dashslash": "Q", "slam": "E", "whirl": "C", "ultimate": "X"}[key], {"dashslash": "dash", "slam": "slam", "whirl": "whirl", "ultimate": "ult"}[key])
+		var slot := AbilitySlot.new({"dashslash": "Q", "reach": "E", "umbra": "C", "trespass": "X"}[key], {"dashslash": "dash", "reach": "reach", "umbra": "umbra", "trespass": "trespass"}[key])
 		col.add_child(slot)
 		var lbl := Label.new()
 		lbl.text = Player.ABILITY_NAMES[key]
