@@ -5,6 +5,7 @@ extends Control
 var key_text: String = "Q"
 var icon_kind: String = "dash"
 var cooldown: float = 0.0   ## remaining fraction 0..1 (0 = ready)
+var cooldown_secs: float = 0.0   ## remaining seconds, shown as a number over the wipe
 var _flash: float = 0.0
 var _was_cooling: bool = false
 
@@ -14,13 +15,14 @@ func _init(key_: String = "Q", icon_: String = "dash") -> void:
 	custom_minimum_size = Vector2(76, 76)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-func set_cooldown(f: float) -> void:
+func set_cooldown(f: float, secs: float = 0.0) -> void:
 	f = clampf(f, 0.0, 1.0)
 	if _was_cooling and f <= 0.0:
 		_flash = 1.0
 	_was_cooling = f > 0.0
-	if f != cooldown or _flash > 0.0:
+	if f != cooldown or secs != cooldown_secs or _flash > 0.0:
 		cooldown = f
+		cooldown_secs = secs
 		queue_redraw()
 
 func _process(delta: float) -> void:
@@ -72,6 +74,10 @@ func _draw() -> void:
 		# clip the pie to the slot by intersecting with the rect via polygon clipping
 		for poly in Geometry2D.intersect_polygons(pts, PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)])):
 			draw_colored_polygon(poly, Color(0, 0, 0, 0.66))
+	if cooldown > 0.0 and cooldown_secs > 0.0:
+		var txt := "%.1f" % cooldown_secs if cooldown_secs < 10.0 else str(ceili(cooldown_secs))
+		var tf := MenuTheme.title_font()
+		draw_string(tf, Vector2(0, c.y + 9), txt, HORIZONTAL_ALIGNMENT_CENTER, s.x, 26, Color(1, 0.96, 0.88))
 	if _flash > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(1, 0.95, 0.8, 0.45 * _flash))
 	draw_rect(Rect2(Vector2.ZERO, s), gold, false, 2.0)

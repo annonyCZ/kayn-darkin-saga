@@ -87,3 +87,8 @@
   - Removed the charge-based ultimate and the Whirl added in 1.1.0.
 - Enemies can be slowed (`Enemy.apply_slow`).
 - Tests: 171 checks.
+
+## 1.2.1 - 2026-12-05
+- Ability slots now show the remaining cooldown in seconds on top of the clockwise wipe (one decimal below 10 s).
+- Tests: every ability (Q/E/C/X) has a positive cooldown, it goes on cooldown when cast, counts down to zero and is mirrored by its HUD slot. 184 checks.
+- `tests/screenshot.gd` got `SHOT_COOLDOWN=1` to render the HUD with all abilities cooling down.

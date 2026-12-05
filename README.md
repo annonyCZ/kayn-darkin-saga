@@ -20,6 +20,8 @@ Starts in a Czech main menu (continue / new game / load / settings / gallery / c
 | Block (tap just before a hit = parry) | F | LB |
 | Abilities (Reaping dash-spin, Blade's Reach line, Shadow Step) | Q, E, C | RB, D-pad down, LT |
 | Ultimate (Umbral Trespass: hide in a target, then burst out) | X | RT |
+
+Every ability has its own cooldown, shown in seconds on the HUD slot: Q 6 s, E 10 s, C 14 s, X 40 s (the Kayn path changes these, e.g. Shadow Assassin shortens Q and C by 40 %, Rhaast shortens E by 40 %).
 | Lock-on, switch target | Tab, mouse wheel | R3, D-pad left/right |
 | Interact (altar) | G | D-pad up |
 | Pause (Resume / Main menu / Quit) | Esc | Start |

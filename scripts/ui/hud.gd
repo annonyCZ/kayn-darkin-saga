@@ -157,7 +157,7 @@ func _process(_delta: float) -> void:
 	_st.value = _player.stamina / _player.max_stamina
 	_path_label.text = String(_player.profile["name"])
 	for key: String in _slots:
-		(_slots[key] as AbilitySlot).set_cooldown(_player.cooldown_fraction(key))
+		(_slots[key] as AbilitySlot).set_cooldown(_player.cooldown_fraction(key), _player.cooldown_left(key))
 	_update_boss(get_process_delta_time())
 	_hint_age += get_process_delta_time()
 	_hint.modulate.a = 0.7 * clampf((24.0 - _hint_age) / 4.0, 0.0, 1.0)

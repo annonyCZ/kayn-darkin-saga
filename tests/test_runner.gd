@@ -416,6 +416,7 @@ func _ability_tests() -> void:
 	reset_player(Vector3(-25, 0.1, 25))
 	player.stamina = 100.0
 	await tap_event("ability_2")
+	check(player.cooldown_left("reach") > 5.0 and player.cooldown_fraction("reach") > 0.9, "Blade's Reach (E) goes on cooldown when cast")
 	await frames(50)
 	check(foe.health.health < 600.0 and foe._speed_now() < foe.move_speed, "Blade's Reach damages and slows")
 	# C: Shadow Step
@@ -446,6 +447,22 @@ func _ability_tests() -> void:
 	check(player.global_position.distance_to(foe.global_position) < 4.0, "player re-emerges next to the target")
 	foe.queue_free()
 	player.global_position = Vector3(0, 0.1, 10)
+
+	print("== Every ability has a cooldown")
+	var hud_slots: Dictionary = main.get_node("Hud")._slots
+	for k: String in Player.ABILITIES.values():
+		check(float(Player.COOLDOWNS[k]) > 0.0 and float(player._cd_max[k]) > 0.0, "%s has a positive cooldown (%.1f s)" % [k, player._cd_max[k]])
+		# counts down to zero on its own
+		player._cooldowns[k] = 0.2
+		await frames(25)
+		check(player.cooldown_left(k) == 0.0, "%s cooldown runs out" % k)
+		# the HUD slot mirrors the remaining time
+		player._cooldowns[k] = float(player._cd_max[k]) * 0.5
+		await frames(3)
+		var slot := hud_slots[k] as AbilitySlot
+		check(slot != null and slot.cooldown > 0.3 and slot.cooldown_secs > 0.0, "%s HUD slot shows the cooldown (%.1f s)" % [k, slot.cooldown_secs])
+		player._cooldowns[k] = 0.0
+	await frames(3)
 
 func _boss_tests() -> void:
 	print("== Gate guardian boss")
