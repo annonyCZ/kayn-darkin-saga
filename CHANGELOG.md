@@ -98,3 +98,9 @@
 - Safety: if the effect ends while you are inside a prop it keeps going (max 2.5 s, walk out), then you are put back on the last clear position. You cannot get stuck.
 - Enemies and the camera arm still collide with props (masks updated, scenes rebuilt); tests that used the old world-only ray mask now use world + props.
 - Tests: 211 checks (wall blocks normally, Shadow Step walks through, no-end inside wall, grace fallback, layers of terrain/edge/props).
+
+## 1.3.1 - 2026-12-05
+- **Bug fix (since 1.1.0):** abilities with an area or line effect (Q closing spin, E line, earlier Ground Slam/Whirl) re-triggered every frame after their active window, so Blade's Reach hit about 20 times (672 damage instead of 32) and the sound, shake and ring repeated. The swing effects now fire once per attack (`_attack_swing_fired`). Ordinary light and heavy attacks were not affected. Regression tests: E damages exactly once, E and Q draw exactly one strip.
+- With the real numbers in effect the abilities were weaker than the basic heavy attack, so: Q dash hit 24 -> 38 (closing spin 80 % of that + 4 % max health), E 32 -> 60. X unchanged (110 + 12 % max health). These are my estimates, not tuned by playing.
+- Ability effects: Q leaves a violet streak along the dash and a violet closing ring, E draws a violet strip as long and wide as its hit line plus sparks at the tip, C leaves a dark smoke trail while moving, X shows violet wisps on the target while you are inside and a violet burst when you surface (`Vfx.strip`, `Vfx.shadow_puff`, `Vfx.aura`). Seen only in xvfb stills, not in motion.
+- `tests/screenshot.gd`: `SHOT_ABILITY`, `SHOT_WAIT`, `SHOT_VFX=strip`. Tests: 218 checks.

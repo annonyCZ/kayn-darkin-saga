@@ -346,6 +346,7 @@ func _ready() -> void:
 	check(not pm.is_open() and not get_tree().paused, "pause menu closes and resumes")
 
 	await _ability_tests()
+	await _ability_effect_tests()
 	await _village_tests()
 	await _boss_tests()
 	await _scale_tests()
@@ -394,6 +395,9 @@ func _ability_tests() -> void:
 	check(keys.get("ability_1") == KEY_Q and keys.get("ability_2") == KEY_E and keys.get("ability_3") == KEY_C and keys.get("ultimate") == KEY_X, "keys are Q / E / C / X")
 	for k: String in player._cooldowns:
 		player._cooldowns[k] = 0.0
+	# the earlier line test used to kill both enemies by hitting them ~20 times (swing bug); now they survive, so park them
+	for en in get_tree().get_nodes_in_group("enemy"):
+		(en as Enemy).global_position = Vector3(30, 0.1, -30)
 	# X without a target in range does nothing and costs no cooldown
 	reset_player(Vector3(-25, 0.1, 25))
 	await frames(20)
@@ -530,6 +534,103 @@ func _ability_tests() -> void:
 		check(slot != null and slot.cooldown > 0.3 and slot.cooldown_secs > 0.0, "%s HUD slot shows the cooldown (%.1f s)" % [k, slot.cooldown_secs])
 		player._cooldowns[k] = 0.0
 	await frames(3)
+
+## Root-level glowing strips (Vfx.strip) currently alive, as [length, width] pairs.
+func _strips() -> Array:
+	var out: Array = []
+	for c in get_tree().root.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh is BoxMesh:
+			var sz := ((c as MeshInstance3D).mesh as BoxMesh).size
+			out.append([sz.z, sz.x])
+	return out
+
+func _particles_in_root() -> int:
+	var n := 0
+	for c in get_tree().root.get_children():
+		if c is CPUParticles3D:
+			n += 1
+	return n
+
+func _ability_effect_tests() -> void:
+	print("== Ability effects (VFX nodes appear)")
+	for k: String in player._cooldowns:
+		player._cooldowns[k] = 0.0
+	player.stamina = 100.0
+	reset_player(Vector3(-25, 0.1, 25))
+	await frames(10)
+	# E: one strip as long as the line appears when the blade strikes, and it hits exactly once
+	var foe0 := (load("res://scenes/enemies/enemy.tscn") as PackedScene).instantiate() as Enemy
+	foe0.aggressive = false
+	main.add_child(foe0)
+	foe0.health.max_health = 6000.0
+	foe0.health.health = 6000.0
+	foe0.global_position = Vector3(-25, 0.1, 21.5)
+	await frames(5)
+	var lp: Vector2 = player._line_params(Player.ATTACKS["reach"])
+	await tap_event("ability_2")
+	var seen_e := 0
+	var max_e := 0
+	for i in 260:
+		await frames(1)
+		var n := _strips().filter(func(a: Array) -> bool: return absf(a[0] - lp.x) < 0.1 and absf(a[1] - lp.y * 2.0) < 0.1).size()
+		seen_e = maxi(seen_e, n)
+		max_e = maxi(max_e, n)
+		if i > 40 and player.state == Player.State.LOCOMOTION:
+			break
+	check(seen_e >= 1, "Blade's Reach (E) draws a strip as long and wide as the hit line (%.1f x %.1f m)" % [lp.x, lp.y * 2.0])
+	check(max_e == 1, "Blade's Reach strikes once, not every frame (strips at the same time: %d)" % max_e)
+	var dmg_e := 6000.0 - foe0.health.health
+	var one_e := float(player._scaled_attack("reach")["dmg"])
+	check(is_equal_approx(dmg_e, one_e), "Blade's Reach damages a target exactly once (%.1f of %.1f)" % [dmg_e, one_e])
+	foe0.queue_free()
+	await frames(80)
+	# Q: streak along the dash path, drawn once
+	player.stamina = 100.0
+	reset_player(Vector3(-25, 0.1, 25))
+	await frames(10)
+	await tap_event("ability_1")
+	var max_q := 0
+	for i in 260:
+		await frames(1)
+		max_q = maxi(max_q, _strips().filter(func(a: Array) -> bool: return a[0] > 2.0 and absf(a[1] - 0.9) < 0.05).size())
+		if i > 40 and player.state == Player.State.LOCOMOTION:
+			break
+	check(max_q == 1, "Reaping Slash (Q) draws one streak along the dash and its closing spin runs once (%d)" % max_q)
+	await frames(60)
+	# C: shadow puffs while moving
+	player.stamina = 100.0
+	reset_player(Vector3(-25, 0.1, 25))
+	await frames(10)
+	var before := _particles_in_root()
+	await tap_event("ability_3")
+	Input.action_press("move_forward")
+	var peak := before
+	for i in 30:
+		await frames(1)
+		peak = maxi(peak, _particles_in_root())
+	Input.action_release("move_forward")
+	check(peak > before, "Shadow Step (C) leaves a smoke trail while moving (%d -> %d particle nodes)" % [before, peak])
+	player.umbra_t = 0.03
+	await frames(8)
+	# X: aura on the target while inside, gone after surfacing
+	player.stamina = 100.0
+	reset_player(Vector3(-25, 0.1, 25))
+	var foe := (load("res://scenes/enemies/enemy.tscn") as PackedScene).instantiate() as Enemy
+	foe.aggressive = false
+	main.add_child(foe)
+	foe.health.max_health = 600.0
+	foe.health.health = 600.0
+	foe.global_position = Vector3(-25, 0.1, 19)
+	await frames(5)
+	await tap_event("ultimate")
+	await frames(4)
+	check(player.state == Player.State.TRESPASS and foe.get_node_or_null("TrespassAura") != null, "Umbral Trespass (X) shows violet wisps on the target while you are inside")
+	await frames(40)
+	await tap_event("ultimate")
+	await frames(6)
+	check(foe.get_node_or_null("TrespassAura") == null, "the aura disappears when you surface")
+	foe.queue_free()
+	player.global_position = Vector3(0, 0.1, 10)
 
 func _boss_tests() -> void:
 	print("== Gate guardian boss")

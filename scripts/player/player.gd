@@ -31,8 +31,8 @@ const ATTACKS := {
 	"light1": {"dmg": 12.0, "poise": 12.0, "windup": 0.10, "active": 0.12, "recover": 0.26, "lunge": 4.0, "arc": [75.0, -75.0, 0.0, 0.0]},
 	"light2": {"dmg": 14.0, "poise": 14.0, "windup": 0.10, "active": 0.12, "recover": 0.26, "lunge": 4.0, "arc": [-75.0, 75.0, 0.0, 0.0]},
 	"light3": {"dmg": 22.0, "poise": 24.0, "windup": 0.16, "active": 0.14, "recover": 0.40, "lunge": 6.0, "arc": [0.0, 0.0, 110.0, -15.0]},
-	"dashslash": {"dmg": 24.0, "poise": 24.0, "windup": 0.08, "active": 0.18, "recover": 0.34, "lunge": 24.0, "arc": [80.0, -80.0, 0.0, 0.0], "cost": 20.0, "cd": 6.0, "iframes": true, "end_aoe": 3.4, "end_pct": 0.04},
-	"reach": {"dmg": 32.0, "poise": 36.0, "windup": 0.50, "active": 0.12, "recover": 0.45, "lunge": 0.0, "arc": [0.0, 0.0, 150.0, -30.0], "cost": 30.0, "cd": 10.0, "line": [8.0, 1.5], "aoe_only": true},
+	"dashslash": {"dmg": 38.0, "poise": 30.0, "windup": 0.08, "active": 0.18, "recover": 0.34, "lunge": 24.0, "arc": [80.0, -80.0, 0.0, 0.0], "cost": 20.0, "cd": 6.0, "iframes": true, "end_aoe": 3.4, "end_pct": 0.04},
+	"reach": {"dmg": 60.0, "poise": 40.0, "windup": 0.50, "active": 0.12, "recover": 0.45, "lunge": 0.0, "arc": [0.0, 0.0, 150.0, -30.0], "cost": 30.0, "cd": 10.0, "line": [8.0, 1.5], "aoe_only": true},
 	"heavy": {"dmg": 34.0, "poise": 45.0, "windup": 0.42, "active": 0.16, "recover": 0.55, "lunge": 7.0, "arc": [0.0, 0.0, 130.0, -20.0]},
 }
 const ABILITIES := {"ability_1": "dashslash", "ability_2": "reach", "ability_3": "umbra", "ultimate": "trespass"}
@@ -60,6 +60,7 @@ var _stamina_delay: float = 0.0
 var _attack_name: String = ""
 var _attack_t: float = 0.0
 var _attack_swing_started: bool = false
+var _attack_swing_fired: bool = false   ## the swing effects (AoE, line, hitbox) run once per attack, not again after the active window
 var _queued: String = ""
 var _combo_index: int = 0
 var _combo_timer: float = 99.0
@@ -81,6 +82,9 @@ var _probe: CapsuleShape3D
 var _tp_target: Node3D = null
 var _tp_t: float = 0.0
 var _tp_origin: Vector3 = Vector3.ZERO
+var _tp_aura: Node = null
+var _puff_t: float = 0.0
+var _dash_from: Vector3 = Vector3.ZERO
 var path: int = KaynPaths.Path.HUMAN
 var profile: Dictionary = KaynPaths.profile(KaynPaths.Path.HUMAN)
 var _cur_atk: Dictionary = {}
@@ -359,6 +363,10 @@ func _update_umbra(delta: float) -> void:
 		return
 	if umbra_t > 0.0:
 		umbra_t = maxf(0.0, umbra_t - delta)
+		_puff_t -= delta
+		if _puff_t <= 0.0 and velocity.length() > 1.0:
+			_puff_t = 0.09
+			Vfx.shadow_puff(global_position)
 		if path == KaynPaths.Path.RHAAST and not health.dead:
 			health.heal(health.max_health * 0.04 * delta)
 	var stuck := _inside_props()
@@ -437,6 +445,8 @@ func _try_trespass() -> bool:
 	collision_mask = PhysLayers.WORLD
 	velocity = Vector3.ZERO
 	Vfx.spark(global_position + Vector3.UP, Color(0.6, 0.2, 1.0), 24, 7.0)
+	Vfx.shockwave(global_position, 2.5, Color(0.6, 0.2, 1.0))
+	_tp_aura = Vfx.aura(t)
 	Sfx.play("dodge", global_position, 2.0, 0.5)
 	_set_state(State.TRESPASS)
 	return true
@@ -466,11 +476,15 @@ func _end_trespass(hit: bool) -> void:
 	collision_mask = PhysLayers.GHOST_MASK if _umbra_on else PhysLayers.PLAYER_MASK
 	health.invulnerable = false
 	_tp_target = null
+	if _tp_aura != null and is_instance_valid(_tp_aura):
+		_tp_aura.queue_free()
+	_tp_aura = null
 	if hit and t != null and is_instance_valid(t):
 		var h := t.get_node_or_null("Health") as HealthComponent
 		if h != null:
 			var dmg := (TRESPASS_DAMAGE + h.max_health * TRESPASS_PCT) * float(profile["damage_mult"])
 			Vfx.shockwave(out, 4.0, Color(0.7, 0.25, 1.0))
+			Vfx.spark(out + Vector3.UP, Color(0.7, 0.3, 1.0), 30, 9.0)
 			Vfx.dust(out, 18, 2.0)
 			Sfx.play("slam", out, 3.0, 0.8)
 			var r := _get_rig()
@@ -495,8 +509,10 @@ func _start_attack(name: String) -> void:
 	if atk.get("iframes", false):
 		health.invulnerable = true
 	_attack_name = name
+	_dash_from = global_position
 	_attack_t = 0.0
 	_attack_swing_started = false
+	_attack_swing_fired = false
 	_queued = ""
 	if name == "heavy":
 		_combo_index = 0
@@ -531,7 +547,8 @@ func _attack(delta: float) -> void:
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, 40.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 40.0 * delta)
-	if _attack_t >= windup and not _attack_swing_started:
+	if _attack_t >= windup and not _attack_swing_fired:
+		_attack_swing_fired = true
 		_attack_swing_started = true
 		if trail: trail.emitting = true
 		if not atk.get("aoe_only", false):
@@ -545,7 +562,8 @@ func _attack(delta: float) -> void:
 		if trail: trail.emitting = false
 		hitbox.end_swing()
 		if atk.has("end_aoe"):
-			_apply_aoe(float(atk["end_aoe"]), float(atk["dmg"]) * 0.8, float(atk["poise"]) * 0.8, float(atk.get("end_pct", 0.0)))
+			Vfx.strip(_dash_from, global_position, 0.9, Color(0.7, 0.3, 1.0), 0.5)
+			_apply_aoe(float(atk["end_aoe"]), float(atk["dmg"]) * 0.8, float(atk["poise"]) * 0.8, float(atk.get("end_pct", 0.0)), Color(0.7, 0.3, 1.0))
 		if atk.get("iframes", false):
 			health.invulnerable = false
 	# cancel into dodge during recovery
@@ -561,9 +579,9 @@ func _attack(delta: float) -> void:
 	if _attack_t >= windup + active + recover:
 		_finish_attack()
 
-func _apply_aoe(radius: float, dmg: float, poise_dmg: float, pct: float = 0.0) -> void:
+func _apply_aoe(radius: float, dmg: float, poise_dmg: float, pct: float = 0.0, color: Color = Color(1.0, 0.55, 0.2)) -> void:
 	Sfx.play("slam", global_position, 2.0)
-	Vfx.shockwave(global_position, radius)
+	Vfx.shockwave(global_position, radius, color)
 	Vfx.dust(global_position, 20, radius * 0.5)
 	var r0 := _get_rig()
 	if r0:
@@ -590,7 +608,8 @@ func _apply_line(atk: Dictionary) -> void:
 	fwd = fwd.normalized()
 	var right := fwd.cross(Vector3.UP)
 	Sfx.play("slam", global_position + fwd * 3.0, 0.0, 1.3)
-	Vfx.shockwave(global_position + fwd * lp.x * 0.5, 2.0, Color(0.75, 0.35, 1.0))
+	Vfx.strip(global_position, global_position + fwd * lp.x, lp.y * 2.0, Color(0.75, 0.35, 1.0), 0.5)
+	Vfx.spark(global_position + fwd * lp.x + Vector3.UP * 0.3, Color(0.7, 0.3, 1.0), 14, 6.0)
 	var r0 := _get_rig()
 	if r0:
 		r0.add_trauma(0.4)
@@ -780,6 +799,9 @@ func respawn() -> void:
 	_set_ghost(0.0)
 	model.visible = true
 	_tp_target = null
+	if _tp_aura != null and is_instance_valid(_tp_aura):
+		_tp_aura.queue_free()
+	_tp_aura = null
 	model.rotation_degrees.x = 0.0
 	_end_pose()
 	_set_state(State.LOCOMOTION)

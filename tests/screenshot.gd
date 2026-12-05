@@ -15,6 +15,23 @@ func _ready() -> void:
 			i += 1
 	if OS.get_environment("SHOT_ATTACK") != "":
 		Input.action_press("light_attack")
-	await get_tree().create_timer(0.5 if OS.get_environment("SHOT_ATTACK") == "" else 0.25).timeout
+	if OS.get_environment("SHOT_VFX") == "strip":     # still of the Blade's Reach strip (long life so it does not fade)
+		Vfx.strip(p.global_position, p.global_position + Vector3(0, 0, -8), 3.0, Color(0.75, 0.35, 1.0), 6.0)
+	if OS.get_environment("SHOT_ABILITY") != "":    # cast an ability (e.g. ability_2) and shoot SHOT_WAIT seconds later
+		Input.action_press(OS.get_environment("SHOT_ABILITY"))
+		await get_tree().create_timer(0.1).timeout
+		Input.action_release(OS.get_environment("SHOT_ABILITY"))
+	var wait := 0.5 if OS.get_environment("SHOT_ATTACK") == "" else 0.25
+	if OS.get_environment("SHOT_WAIT") == "strip":   # wait until a Vfx.strip exists, then 3 frames
+		for i in 400:
+			await get_tree().process_frame
+			if get_tree().root.get_children().any(func(c: Node) -> bool: return c is MeshInstance3D and (c as MeshInstance3D).mesh is BoxMesh):
+				break
+		for i in 3:
+			await get_tree().process_frame
+		wait = 0.0
+	elif OS.get_environment("SHOT_WAIT") != "":
+		wait = float(OS.get_environment("SHOT_WAIT"))
+	await get_tree().create_timer(wait).timeout
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_PATH"))
 	get_tree().quit()

@@ -109,3 +109,93 @@ static func damage_number(pos: Vector3, amount: float, color: Color = Color(1, 0
 	var tw := l.create_tween().set_parallel(true)
 	tw.tween_property(l, "position:y", l.position.y + 1.2, 0.8).set_ease(Tween.EASE_OUT)
 	tw.tween_property(l, "modulate:a", 0.0, 0.8).set_delay(0.3)
+
+## Flat glowing strip on the ground from a to b that narrows and fades (Blade's Reach strike, Reaping Slash streak).
+static func strip(a: Vector3, b: Vector3, width: float, color: Color = Color(0.75, 0.35, 1.0), life: float = 0.45) -> void:
+	var d := b - a
+	d.y = 0.0
+	var length := d.length()
+	if length < 0.1:
+		return
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(width, 0.14, length)       # long axis = local Z; thick enough to show above the grass
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(color.r, color.g, color.b, 0.85)
+	bm.material = m
+	mi.mesh = bm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_spawn(mi, (a + b) * 0.5 + Vector3(0, 0.35, 0), life + 0.1)
+	mi.rotation.y = atan2(d.x, d.z)
+	var tw := mi.create_tween().set_parallel(true)
+	tw.tween_property(mi, "scale:x", 0.15, life).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "albedo_color:a", 0.0, life)
+
+## Short dark-violet smoke at the feet (Shadow Step trail).
+static func shadow_puff(pos: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = 6
+	p.lifetime = 0.6
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.3
+	p.direction = Vector3.UP
+	p.spread = 40.0
+	p.initial_velocity_min = 0.3
+	p.initial_velocity_max = 0.9
+	p.gravity = Vector3.ZERO
+	p.scale_amount_min = 1.0
+	p.scale_amount_max = 1.8
+	var q := QuadMesh.new()
+	q.size = Vector2(0.5, 0.5)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_color = Color(0.32, 0.1, 0.5)
+	q.material = m
+	p.mesh = q
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0.7))
+	g.set_color(1, Color(1, 1, 1, 0))
+	p.color_ramp = g
+	_spawn(p, pos + Vector3(0, 0.5, 0), 1.0)
+	p.emitting = true
+
+## Violet wisps that rise from `target` until the returned node is freed (Umbral Trespass: you are inside it).
+static func aura(target: Node3D, color: Color = Color(0.7, 0.25, 1.0)) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "TrespassAura"
+	p.amount = 28
+	p.lifetime = 0.7
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.5
+	p.direction = Vector3.UP
+	p.spread = 25.0
+	p.initial_velocity_min = 1.5
+	p.initial_velocity_max = 3.0
+	p.gravity = Vector3.ZERO
+	var q := QuadMesh.new()
+	q.size = Vector2(0.12, 0.3)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_color = color
+	q.material = m
+	p.mesh = q
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0.9))
+	g.set_color(1, Color(1, 1, 1, 0))
+	p.color_ramp = g
+	target.add_child(p)
+	p.position = Vector3(0, 0.9, 0)
+	p.emitting = true
+	return p
