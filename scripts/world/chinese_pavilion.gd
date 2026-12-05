@@ -27,7 +27,7 @@ const ALIAS := {"雷公柱": "雷公柱宝顶"}
 var unmatched_parts: Array[String] = []
 
 func _ready() -> void:
-	collision_layer = 1
+	collision_layer = PhysLayers.PROPS
 	var ps := load(MODEL) as PackedScene
 	if ps == null:
 		push_error("ChinesePavilion: model missing")

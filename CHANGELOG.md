@@ -92,3 +92,9 @@
 - Ability slots now show the remaining cooldown in seconds on top of the clockwise wipe (one decimal below 10 s).
 - Tests: every ability (Q/E/C/X) has a positive cooldown, it goes on cooldown when cast, counts down to zero and is mirrored by its HUD slot. 184 checks.
 - `tests/screenshot.gd` got `SHOT_COOLDOWN=1` to render the HUD with all abilities cooling down.
+
+## 1.3.0 - 2026-12-05
+- Shadow Step (C) now walks through buildings, trees and rocks like Kayn's terrain walk in LoL. New physics layer 6 `solid_props` (`PhysLayers`, `scripts/core/phys_layers.gd`): village, hall, pavilion, forest/rock colliders and the elder moved to it; terrain, cliffs and the map-edge walls stay on layer 1 and remain solid.
+- Safety: if the effect ends while you are inside a prop it keeps going (max 2.5 s, walk out), then you are put back on the last clear position. You cannot get stuck.
+- Enemies and the camera arm still collide with props (masks updated, scenes rebuilt); tests that used the old world-only ray mask now use world + props.
+- Tests: 211 checks (wall blocks normally, Shadow Step walks through, no-end inside wall, grace fallback, layers of terrain/edge/props).

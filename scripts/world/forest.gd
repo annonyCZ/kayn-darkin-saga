@@ -80,7 +80,7 @@ func _scatter(rng: RandomNumberGenerator, nm: String, mesh: Mesh, count: int, rm
 		return 0
 	var body := StaticBody3D.new()
 	body.name = nm + "Colliders"
-	body.collision_layer = 1
+	body.collision_layer = PhysLayers.PROPS
 	add_child(body)
 	var xforms: Array[Transform3D] = []
 	var tries := 0

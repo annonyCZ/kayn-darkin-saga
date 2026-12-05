@@ -224,7 +224,7 @@ func _build_player() -> void:
 	var p := Player.new()
 	p.name = "Player"
 	p.collision_layer = 2
-	p.collision_mask = 1 | 4
+	p.collision_mask = PhysLayers.PLAYER_MASK
 	var cs := CollisionShape3D.new()
 	cs.name = "CollisionShape3D"
 	var cap := CapsuleShape3D.new()
@@ -365,7 +365,7 @@ func _build_enemy(boss: bool = false) -> void:
 	var e: Enemy = Boss.new() if boss else Enemy.new()
 	e.name = "Boss" if boss else "Enemy"
 	e.collision_layer = 4
-	e.collision_mask = 1 | 2 | 4
+	e.collision_mask = PhysLayers.ENEMY_MASK
 	var cs := CollisionShape3D.new()
 	cs.name = "CollisionShape3D"
 	var cap := CapsuleShape3D.new()
@@ -504,7 +504,7 @@ func _build_camera_rig() -> void:
 	var arm := SpringArm3D.new(); arm.name = "SpringArm3D"
 	arm.spring_length = 4.6
 	arm.margin = 0.3
-	arm.collision_mask = 1
+	arm.collision_mask = PhysLayers.CAMERA_MASK
 	var sph := SphereShape3D.new(); sph.radius = 0.25
 	arm.shape = sph
 	arm.position = Vector3(0.7, 0.2, 0)   # over-the-shoulder offset
@@ -591,7 +591,7 @@ func _build_arena() -> void:
 			var inst := ps.instantiate() as Node3D
 			var body := StaticBody3D.new()
 			body.name = "Rock%d" % i
-			body.collision_layer = 1
+			body.collision_layer = PhysLayers.PROPS
 			body.position = Vector3(spots[i].x, TerrainGen.height_at(spots[i].x, spots[i].z), spots[i].z)
 			body.rotation.y = i * 1.3
 			body.scale = Vector3.ONE * 1.4

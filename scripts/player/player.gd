@@ -39,6 +39,7 @@ const ABILITIES := {"ability_1": "dashslash", "ability_2": "reach", "ability_3":
 const ABILITY_NAMES := {"dashslash": "Žnoucí sek", "reach": "Dosah čepele", "umbra": "Stínový krok", "trespass": "Temné pronikání"}
 const COOLDOWNS := {"dashslash": 6.0, "reach": 10.0, "umbra": 14.0, "trespass": 40.0}
 const UMBRA_TIME := 3.0
+const UMBRA_GRACE := 2.5       ## extra seconds to walk out of a wall when Shadow Step runs out inside it
 const UMBRA_COST := 15.0
 const TRESPASS_RANGE := 16.0
 const TRESPASS_TIME := 1.8
@@ -73,6 +74,10 @@ var _cooldowns: Dictionary = {"dashslash": 0.0, "reach": 0.0, "umbra": 0.0, "tre
 var _cd_max: Dictionary = COOLDOWNS.duplicate()
 ## Shadow Step (C): remaining time of the speed / ghost buff.
 var umbra_t: float = 0.0
+var _umbra_on := false          ## Shadow Step phase active (also during the grace time inside props)
+var _umbra_grace_t := 0.0
+var _umbra_safe := Vector3.ZERO ## last position known to be clear of solid props
+var _probe: CapsuleShape3D
 var _tp_target: Node3D = null
 var _tp_t: float = 0.0
 var _tp_origin: Vector3 = Vector3.ZERO
@@ -340,21 +345,56 @@ func _try_umbra() -> bool:
 		return false
 	_cooldowns["umbra"] = float(_cd_max["umbra"])
 	umbra_t = UMBRA_TIME + (0.5 if path == KaynPaths.Path.SHADOW_ASSASSIN else 0.0)
-	collision_mask = 1          # no longer collides with enemies
+	_umbra_on = true
+	_umbra_grace_t = 0.0
+	_umbra_safe = global_position
+	collision_mask = PhysLayers.GHOST_MASK   # no longer collides with enemies or props (terrain and map edge stay solid)
 	_set_ghost(0.55)
 	Sfx.play("dodge", global_position, 0.0, 0.7)
 	Vfx.dust(global_position, 10, 1.2)
 	return true
 
 func _update_umbra(delta: float) -> void:
-	if umbra_t <= 0.0:
+	if not _umbra_on:
 		return
-	umbra_t = maxf(0.0, umbra_t - delta)
-	if path == KaynPaths.Path.RHAAST and not health.dead:
-		health.heal(health.max_health * 0.04 * delta)
-	if umbra_t <= 0.0:
-		collision_mask = 1 | 4
-		_set_ghost(0.0)
+	if umbra_t > 0.0:
+		umbra_t = maxf(0.0, umbra_t - delta)
+		if path == KaynPaths.Path.RHAAST and not health.dead:
+			health.heal(health.max_health * 0.04 * delta)
+	var stuck := _inside_props()
+	if not stuck:
+		_umbra_safe = global_position
+	if umbra_t > 0.0:
+		return
+	# Time is up: the phase only ends while standing clear of solid props. Still inside one, keep
+	# phasing for a short grace time (walk out), then fall back to the last clear spot.
+	if stuck:
+		_umbra_grace_t += delta
+		if _umbra_grace_t < UMBRA_GRACE:
+			return
+		global_position = _umbra_safe
+		velocity = Vector3.ZERO
+	_end_umbra()
+
+func _end_umbra() -> void:
+	_umbra_on = false
+	umbra_t = 0.0
+	_umbra_grace_t = 0.0
+	if state != State.TRESPASS:
+		collision_mask = PhysLayers.PLAYER_MASK
+	_set_ghost(0.0)
+
+## True when the player's body overlaps a solid prop (building, tree, rock). Only queried during Shadow Step.
+func _inside_props() -> bool:
+	if _probe == null:
+		_probe = CapsuleShape3D.new()
+		_probe.radius = 0.3      # smaller than the real capsule so standing on a prop does not count
+		_probe.height = 1.4
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _probe
+	q.transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0, 0.95, 0))
+	q.collision_mask = PhysLayers.PROPS
+	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 func _set_ghost(amount: float) -> void:
 	for n in model.find_children("*", "GeometryInstance3D", true, false):
@@ -394,7 +434,7 @@ func _try_trespass() -> bool:
 	blocking = false
 	model.visible = false
 	collision_layer = 0
-	collision_mask = 1
+	collision_mask = PhysLayers.WORLD
 	velocity = Vector3.ZERO
 	Vfx.spark(global_position + Vector3.UP, Color(0.6, 0.2, 1.0), 24, 7.0)
 	Sfx.play("dodge", global_position, 2.0, 0.5)
@@ -422,8 +462,8 @@ func _end_trespass(hit: bool) -> void:
 		global_position = out + back * 2.0
 		velocity = Vector3.ZERO
 	model.visible = true
-	collision_layer = 2
-	collision_mask = 1 | 4
+	collision_layer = PhysLayers.PLAYER
+	collision_mask = PhysLayers.GHOST_MASK if _umbra_on else PhysLayers.PLAYER_MASK
 	health.invulnerable = false
 	_tp_target = null
 	if hit and t != null and is_instance_valid(t):
@@ -733,8 +773,10 @@ func respawn() -> void:
 	health.changed.emit()
 	stamina = max_stamina
 	umbra_t = 0.0
-	collision_layer = 2
-	collision_mask = 1 | 4
+	_umbra_on = false
+	_umbra_grace_t = 0.0
+	collision_layer = PhysLayers.PLAYER
+	collision_mask = PhysLayers.PLAYER_MASK
 	_set_ghost(0.0)
 	model.visible = true
 	_tp_target = null

@@ -43,7 +43,7 @@ func _ready() -> void:
 	add_child(_prompt)
 	# a solid body so nobody walks through him
 	var body := StaticBody3D.new()
-	body.collision_layer = 1
+	body.collision_layer = PhysLayers.PROPS
 	var bs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.4

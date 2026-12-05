@@ -65,7 +65,7 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, solid: boo
 	var n: Node3D
 	if solid:
 		var body := StaticBody3D.new()
-		body.collision_layer = 1
+		body.collision_layer = PhysLayers.PROPS
 		var cs := CollisionShape3D.new()
 		var sh := BoxShape3D.new()
 		sh.size = size

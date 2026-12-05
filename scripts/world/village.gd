@@ -171,7 +171,7 @@ static func prop(parent: Node3D, model: String, local: Vector3, yaw: float, sc: 
 	var box := _bounds(inst)
 	var holder: Node3D = StaticBody3D.new() if collider != "" else Node3D.new()
 	if holder is StaticBody3D:
-		(holder as StaticBody3D).collision_layer = 1
+		(holder as StaticBody3D).collision_layer = PhysLayers.PROPS
 	holder.name = model.get_file().get_basename()
 	var y := local.y
 	if parent is Village:

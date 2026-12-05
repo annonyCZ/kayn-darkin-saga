@@ -11,6 +11,7 @@
 - Rock/material .tscn files reference old UIDs (harmless warnings; Godot falls back to paths).
 - Not tested in the Godot 4.7 editor (verified on 4.5).
 - Ability/block visuals are minimal (sword raise only); no VFX or sound.
+- Shadow Step (C) phases only through the "solid_props" layer (buildings, trees, rocks, hall, elder). Terrain, cliffs and the map-edge walls stay solid, so it is not a free pass through every wall of the original game. If it runs out inside a prop you get 2.5 s to walk out, then you are put back on the last clear spot. Only tested with a synthetic wall and the generic prop layer, not walked through every real house by a human.
 - Village: licences of the Japanese pack and the Chinese pavilion are unknown (no licence files shipped) - confirm before distributing/releasing. Pavilion has flat materials only (the supplied UV files are wireframes). Layout is hand-placed; road pieces are only roughly aligned; the only interior is the procedural hall (no NPCs, doors do not animate, no interaction yet); the hall's firelight is strongly red and untuned. Enemies and the player are checked against collision only by ray/navmesh tests, not walked through every prop.
 - HUD and pause menu text are still English except the main menu. Dusk lighting was judged only in the compat renderer (very dark in places); retune on a real Forward+ GPU.
 - Boss fight is covered by automated tests only; balance (health 480, slam 34 dmg) has not been playtested by a human. The boss model is built from primitives.

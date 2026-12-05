@@ -26,7 +26,7 @@ script = ExtResource("2_ou6is")
 [node name="Player" type="CharacterBody3D" parent="." instance=ExtResource("3_necax")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 10)
 collision_layer = 2
-collision_mask = 5
+collision_mask = 37
 script = ExtResource("4_r4lks")
 
 [node name="CameraRig" type="Node3D" parent="." instance=ExtResource("5_pg34l")]
@@ -39,7 +39,7 @@ script = ExtResource("8_s17dp")
 [node name="Enemy0" type="CharacterBody3D" parent="." instance=ExtResource("9_37hlw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.1, 2)
 collision_layer = 4
-collision_mask = 7
+collision_mask = 39
 script = ExtResource("10_6llfj")
 display_name = "Training Dummy"
 aggressive = false
@@ -47,19 +47,19 @@ aggressive = false
 [node name="Enemy1" type="CharacterBody3D" parent="." instance=ExtResource("9_37hlw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.1, -8)
 collision_layer = 4
-collision_mask = 7
+collision_mask = 39
 script = ExtResource("10_6llfj")
 
 [node name="Enemy2" type="CharacterBody3D" parent="." instance=ExtResource("9_37hlw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0.1, -10)
 collision_layer = 4
-collision_mask = 7
+collision_mask = 39
 script = ExtResource("10_6llfj")
 
 [node name="Enemy3" type="CharacterBody3D" parent="." instance=ExtResource("9_37hlw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -18)
 collision_layer = 4
-collision_mask = 7
+collision_mask = 39
 script = ExtResource("10_6llfj")
 display_name = "Husk Brute"
 move_speed = 2.9

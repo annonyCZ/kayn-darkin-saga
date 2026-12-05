@@ -14,6 +14,7 @@ script = ExtResource("1_lw450")
 
 [node name="SpringArm3D" type="SpringArm3D" parent="Yaw/Pitch"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 0.2, 0)
+collision_mask = 33
 shape = SubResource("SphereShape3D_23wk3")
 spring_length = 4.6
 margin = 0.3

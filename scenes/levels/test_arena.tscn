@@ -103,6 +103,7 @@ script = ExtResource("4_0271w")
 
 [node name="Rock0" type="StaticBody3D" parent="."]
 transform = Transform3D(1.4, 0, 0, 0, 1.4, 0, 0, 0, 1.4, -12, 0, -14)
+collision_layer = 32
 
 [node name="RockA" type="Node3D" parent="Rock0" instance=ExtResource("5_ws1r0")]
 
@@ -111,6 +112,7 @@ shape = SubResource("ConcavePolygonShape3D_2s34t")
 
 [node name="Rock1" type="StaticBody3D" parent="."]
 transform = Transform3D(0.37449843, 0, 1.3489815, 0, 1.4, 0, -1.3489815, 0, 0.37449843, 14, 0, -10)
+collision_layer = 32
 
 [node name="RockB" type="Node3D" parent="Rock1" instance=ExtResource("6_o4ynd")]
 
@@ -119,6 +121,7 @@ shape = SubResource("ConcavePolygonShape3D_wfrmp")
 
 [node name="Rock2" type="StaticBody3D" parent="."]
 transform = Transform3D(-1.1996442, 0, 0.721702, 0, 1.4, 0, -0.721702, 0, -1.1996442, -18, 0, 8)
+collision_layer = 32
 
 [node name="RockC" type="Node3D" parent="Rock2" instance=ExtResource("7_wgcdj")]
 
@@ -127,6 +130,7 @@ shape = SubResource("ConcavePolygonShape3D_ycsjC")
 
 [node name="Rock3" type="StaticBody3D" parent="."]
 transform = Transform3D(-1.0163051, 0, -0.96287274, 0, 1.4, 0, 0.96287274, 0, -1.0163051, 20, 0, 14)
+collision_layer = 32
 
 [node name="RockA" type="Node3D" parent="Rock3" instance=ExtResource("5_ws1r0")]
 
@@ -135,6 +139,7 @@ shape = SubResource("ConcavePolygonShape3D_2s34t")
 
 [node name="Rock4" type="StaticBody3D" parent="."]
 transform = Transform3D(0.65592307, 0, -1.2368367, 0, 1.4, 0, 1.2368367, 0, 0.65592307, -18, 0, -25)
+collision_layer = 32
 
 [node name="RockB" type="Node3D" parent="Rock4" instance=ExtResource("6_o4ynd")]
 
@@ -143,6 +148,7 @@ shape = SubResource("ConcavePolygonShape3D_wfrmp")
 
 [node name="Rock5" type="StaticBody3D" parent="."]
 transform = Transform3D(1.3672227, 0, 0.30116796, 0, 1.4, 0, -0.30116796, 0, 1.3672227, -26, 0, -4)
+collision_layer = 32
 
 [node name="RockC" type="Node3D" parent="Rock5" instance=ExtResource("7_wgcdj")]
 
@@ -151,6 +157,7 @@ shape = SubResource("ConcavePolygonShape3D_ycsjC")
 
 [node name="Rock6" type="StaticBody3D" parent="."]
 transform = Transform3D(0.075537324, 0, 1.3979607, 0, 1.4, 0, -1.3979607, 0, 0.075537324, 27, 0, -3)
+collision_layer = 32
 
 [node name="RockA" type="Node3D" parent="Rock6" instance=ExtResource("5_ws1r0")]
 

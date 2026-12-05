@@ -100,7 +100,7 @@ size = Vector3(2.2, 1.6, 2.2)
 
 [node name="Boss" type="CharacterBody3D"]
 collision_layer = 4
-collision_mask = 7
+collision_mask = 39
 script = ExtResource("1_ian0n")
 move_speed = 2.8
 detect_range = 40.0

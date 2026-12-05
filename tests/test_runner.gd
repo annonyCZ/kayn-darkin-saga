@@ -72,7 +72,7 @@ func _ready() -> void:
 	print("== World collision and navigation")
 	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(Vector3(-22, 1.0, -14), Vector3(-4, 1.0, -14))
-	q.collision_mask = 1
+	q.collision_mask = PhysLayers.WORLD | PhysLayers.PROPS
 	var rh: Dictionary = space.intersect_ray(q)
 	check(not rh.is_empty() and rh.position.x < -8.0, "rock blocks a horizontal ray (rocks have collision)")
 	var nav_map: RID = main.get_world_3d().navigation_map
@@ -448,6 +448,73 @@ func _ability_tests() -> void:
 	foe.queue_free()
 	player.global_position = Vector3(0, 0.1, 10)
 
+	print("== Shadow Step (C) phases through solid props, not through terrain or map edge")
+	var arena := main.find_child("TestArena", true, false)
+	var terrain := arena.find_child("Terrain", true, false) as StaticBody3D
+	var edge := arena.find_child("Wall0", true, false) as StaticBody3D
+	check((terrain.collision_layer & PhysLayers.GHOST_MASK) != 0, "terrain stays on the world layer (solid during Shadow Step)")
+	check((edge.collision_layer & PhysLayers.GHOST_MASK) != 0, "map-edge wall stays on the world layer (solid during Shadow Step)")
+	var prop_bodies := 0
+	for b in arena.find_children("*", "StaticBody3D", true, false):
+		if String(b.name).ends_with("Colliders") or String(b.name).begins_with("Rock"):
+			prop_bodies += 1
+			check((b as StaticBody3D).collision_layer == PhysLayers.PROPS, "%s is a solid prop (phase-through)" % b.name)
+	check(prop_bodies >= 8, "found the forest and rock prop colliders (%d)" % prop_bodies)
+	check((player.collision_mask & PhysLayers.PROPS) != 0, "player collides with props normally")
+	for en in get_tree().get_nodes_in_group("enemy"):
+		(en as Enemy).global_position = Vector3(30, 0.1, -30)   # keep everybody away from the test wall
+	var wall := StaticBody3D.new()
+	wall.collision_layer = PhysLayers.PROPS
+	var wshape := CollisionShape3D.new()
+	var wbox := BoxShape3D.new()
+	wbox.size = Vector3(8, 4, 1.5)
+	wshape.shape = wbox
+	wall.add_child(wshape)
+	main.add_child(wall)
+	wall.global_position = Vector3(-25, 2, 15)
+	for k: String in player._cooldowns:
+		player._cooldowns[k] = 0.0
+	# control: a normal run into the wall is blocked
+	reset_player(Vector3(-25, 0.1, 19))
+	await frames(10)
+	Input.action_press("move_forward")
+	await frames(80)
+	Input.action_release("move_forward")
+	check(player.global_position.z > 15.6, "without Shadow Step a solid prop blocks you (z=%.1f)" % player.global_position.z)
+	# with Shadow Step the same run goes straight through
+	reset_player(Vector3(-25, 0.1, 19))
+	await frames(10)
+	await tap_event("ability_3")
+	check(player.umbra_t > 2.5 and (player.collision_mask & PhysLayers.PROPS) == 0, "Shadow Step switches prop collision off")
+	Input.action_press("move_forward")
+	await frames(60)
+	Input.action_release("move_forward")
+	check(player.global_position.z < 14.2, "Shadow Step walks through the wall (z=%.1f)" % player.global_position.z)
+	# time runs out inside the wall: phase stays on until you are clear
+	player.global_position = Vector3(-25, 0.1, 15)
+	player.velocity = Vector3.ZERO
+	player.umbra_t = 0.03
+	await frames(10)
+	check(player._umbra_on and (player.collision_mask & PhysLayers.PROPS) == 0, "Shadow Step does not end while you stand inside a wall")
+	player.global_position = Vector3(-25, 0.1, 19)
+	await frames(6)
+	check(not player._umbra_on and (player.collision_mask & PhysLayers.PROPS) != 0, "Shadow Step ends once you are clear of the wall")
+	# never stuck: after the grace time you are put back on the last clear spot
+	player._cooldowns["umbra"] = 0.0
+	player.stamina = 100.0
+	reset_player(Vector3(-25, 0.1, 19))
+	await frames(10)
+	await tap_event("ability_3")
+	await frames(5)
+	player.global_position = Vector3(-25, 0.1, 15)
+	player.umbra_t = 0.03
+	player._umbra_grace_t = Player.UMBRA_GRACE - 0.02
+	await frames(8)
+	check(not player._umbra_on and player.global_position.z > 17.5, "after the grace time you are moved out of the wall (z=%.1f)" % player.global_position.z)
+	check(not player._inside_props() and (player.collision_mask & PhysLayers.PROPS) != 0, "never left stuck inside a prop")
+	wall.queue_free()
+	player.global_position = Vector3(0, 0.1, 10)
+
 	print("== Every ability has a cooldown")
 	var hud_slots: Dictionary = main.get_node("Hud")._slots
 	for k: String in Player.ABILITIES.values():
@@ -745,11 +812,11 @@ func _village_tests() -> void:
 	# A ray from the side hits the house (solid), a ray through the gate opening does not.
 	var house_pos: Vector3 = Village.CENTER + Vector3(-13.0, 1.5, 8.0)
 	var q := PhysicsRayQueryParameters3D.create(house_pos + Vector3(-6, 0, 0), house_pos + Vector3(6, 0, 0))
-	q.collision_mask = 1
+	q.collision_mask = PhysLayers.WORLD | PhysLayers.PROPS
 	check(not space.intersect_ray(q).is_empty(), "village house blocks a ray (has collision)")
 	var gate_z: float = Village.CENTER.z + Village.GATE_Z
 	var q2 := PhysicsRayQueryParameters3D.create(Vector3(0, 1.2, gate_z + 4.0), Vector3(0, 1.2, gate_z - 4.0))
-	q2.collision_mask = 1
+	q2.collision_mask = PhysLayers.WORLD | PhysLayers.PROPS
 	check(space.intersect_ray(q2).is_empty(), "tori gate opening is walkable")
 	var nav_map: RID = main.get_world_3d().navigation_map
 	var p := NavigationServer3D.map_get_path(nav_map, Village.CENTER + Vector3(0, 0, Village.GATE_Z + 8.0), Village.CENTER + Vector3(0, 0, 0), true)
@@ -768,10 +835,10 @@ func _village_tests() -> void:
 		var door_in: Vector3 = h.global_transform * Vector3(0.0, 1.2, VillageHall.D * 0.5 + 2.0)
 		var inside: Vector3 = h.global_transform * Vector3(0.0, 1.2, 0.0)
 		var q3 := PhysicsRayQueryParameters3D.create(door_in, inside)
-		q3.collision_mask = 1
+		q3.collision_mask = PhysLayers.WORLD | PhysLayers.PROPS
 		var r3 := space.intersect_ray(q3)
 		check(r3.is_empty(), "hall door opening is walkable")
 		var q4 := PhysicsRayQueryParameters3D.create(h.global_transform * Vector3(-VillageHall.W * 0.5 - 2.0, 1.2, 0.0), inside)
-		q4.collision_mask = 1
+		q4.collision_mask = PhysLayers.WORLD | PhysLayers.PROPS
 		check(not space.intersect_ray(q4).is_empty(), "hall side wall is solid")
 	check(Village.contains_xz(Village.CENTER.x, Village.CENTER.z) and not Village.contains_xz(0.0, 0.0), "forest clearing covers the village only")
