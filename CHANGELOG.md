@@ -64,3 +64,6 @@
 - `BossEncounter` at the valley gate: Czech intro dialogue, boss wakes after it; defeat is saved (`GameState.boss_defeated`), refills the gourd and plays an outro. Elder Lin has different lines afterwards.
 - HUD: boss health bar at the top and a "STRÁŽCE PORAŽEN" banner.
 - Tests: 159 checks (encounter, dormant intro, phase switch, slam hit/avoid, defeat save). Preview tool: `tests/boss_view.tscn`.
+
+## 1.0.1 - 2026-12-05
+- Characters reduced to plain blockouts at true scale (`SIMPLE_MODELS` in tools/build_scenes.gd; the detailed dress-up code stays and can be switched back): player 1.84 m, Husk 1.7-1.9 m, boss 3.5 m. Rig, animations and hitboxes unchanged. New scale tests (162 checks).

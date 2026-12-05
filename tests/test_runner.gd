@@ -347,10 +347,39 @@ func _ready() -> void:
 
 	await _village_tests()
 	await _boss_tests()
+	await _scale_tests()
 	await _menu_tests()
 
 	print("\n%d checks, %d failed" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)
+
+## Height of all meshes under a (not yet in-tree) character scene, in metres, honouring the Model scale.
+func _mesh_height(n: Node3D, xf: Transform3D = Transform3D.IDENTITY) -> Vector2:
+	var t := xf * n.transform
+	var r := Vector2(INF, -INF)
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null and String(n.name) != "Trail":
+		var a := t * (n as MeshInstance3D).get_aabb()
+		r = Vector2(a.position.y, a.end.y)
+	for c in n.get_children():
+		if c is Node3D:
+			var cr := _mesh_height(c as Node3D, t)
+			r = Vector2(minf(r.x, cr.x), maxf(r.y, cr.y))
+	return r
+
+func _scale_tests() -> void:
+	print("== Character scale (blockout proportions)")
+	var specs := [
+		["player", "res://scenes/characters/player.tscn", 1.6, 2.0],
+		["husk", "res://scenes/enemies/enemy.tscn", 1.6, 2.1],
+		["boss", "res://scenes/enemies/boss.tscn", 3.2, 4.2],
+	]
+	for sp: Array in specs:
+		var n := (load(sp[1]) as PackedScene).instantiate() as Node3D
+		var model := n.get_node("Model") as Node3D
+		var h := _mesh_height(model)
+		var height := h.y - maxf(h.x, -0.2)
+		check(height >= float(sp[2]) and height <= float(sp[3]), "%s is %.2f m tall (expected %.1f-%.1f)" % [sp[0], height, sp[2], sp[3]])
+		n.free()
 
 func _boss_tests() -> void:
 	print("== Gate guardian boss")

@@ -166,6 +166,60 @@ func _node3D_head(skin: Material, hair: Material, red: Material, maskm: Material
 		_part(head, _cone_mesh(0.04, 0.22), hair, Vector3(sp[0], sp[1], sp[2]), Vector3(sp[3] - 18.0, sp[4], sp[5]), Vector3(1.25, 1.0, 0.5), "Hair")
 	return head
 
+## Characters are plain blockouts (capsules, spheres, boxes) at true scale: player 1.8 m, Husk 1.85 m,
+## Brute ~2.2 m, boss ~3.8 m. Set false to get the detailed procedural dress-up back (kept for later).
+const SIMPLE_MODELS := true
+
+## Strips a built character down to its rig nodes and a few primitives; node names and the rig stay intact.
+func _simplify_player(model: Node3D) -> void:
+	var keep := ["Body", "Head", "LegL", "LegR", "ArmL", "Cape", "SwordPivot"]
+	for c in model.get_children():
+		if not keep.has(String(c.name)):
+			model.remove_child(c)
+			c.free()
+	var coat := _mat(Color(0.12, 0.1, 0.12), 0.7)
+	var skin := _mat(Color(0.8, 0.78, 0.76), 0.8)
+	var purple := _mat(Color(0.35, 0.12, 0.6), 0.6)
+	var red := _mat(Color(0.5, 0.06, 0.08), 0.7)
+	var body := model.get_node("Body") as MeshInstance3D
+	for c in body.get_children():
+		body.remove_child(c)
+		c.free()
+	body.mesh = _capsule(0.27, 1.05)
+	body.mesh.surface_set_material(0, coat)
+	body.position = Vector3(0, 1.2, 0)
+	body.scale = Vector3.ONE
+	body.rotation = Vector3.ZERO
+	var head := model.get_node("Head") as Node3D
+	for c in head.get_children():
+		head.remove_child(c)
+		c.free()
+	head.position = Vector3(0, 1.66, 0)
+	head.add_child(_mesh(_sphere(0.17), skin, Vector3.ZERO, "Skull"))
+	head.add_child(_mesh(_box(Vector3(0.22, 0.04, 0.04)), red, Vector3(0, 0.02, -0.15), "Visor"))   # shows facing
+	for side in ["LegL", "LegR"]:
+		var leg := model.get_node(side) as Node3D
+		for c in leg.get_children():
+			leg.remove_child(c)
+			c.free()
+		leg.add_child(_mesh(_capsule(0.12, 0.95), coat, Vector3(0, -0.46, 0), "Mesh"))
+	var arm := model.get_node("ArmL") as Node3D
+	for c in arm.get_children():
+		arm.remove_child(c)
+		c.free()
+	arm.add_child(_mesh(_capsule(0.09, 0.78), purple, Vector3(0, -0.36, 0), "Mesh"))
+	var cape := model.get_node("Cape") as Node3D
+	for c in cape.get_children():
+		cape.remove_child(c)
+		c.free()
+	cape.add_child(_mesh(_box(Vector3(0.5, 0.95, 0.03)), red, Vector3(0, -0.5, 0.02), "Cloth"))
+	var pivot := model.get_node("SwordPivot") as Node3D
+	for c in pivot.get_children():
+		if not (c is MeshInstance3D and ((c as MeshInstance3D).mesh is ArrayMesh or String(c.name) == "Shaft")):
+			pivot.remove_child(c)
+			c.free()
+	pivot.add_child(_mesh(_capsule(0.09, 0.6), coat, Vector3(0, -0.12, -0.05), "Arm"))
+
 func _build_player() -> void:
 	var p := Player.new()
 	p.name = "Player"
@@ -288,6 +342,8 @@ func _build_player() -> void:
 	bladem.emission_energy_multiplier = 0.6
 	bladem.cull_mode = BaseMaterial3D.CULL_DISABLED
 	pivot.add_child(_crescent(Vector3(-0.6, 0, -1.65), 0.6, 150.0, 0.11, 0.012, bladem))
+	if SIMPLE_MODELS:
+		_simplify_player(model)
 	var trail := WeaponTrail.new()
 	trail.name = "Trail"
 	trail.tracked_path = NodePath("../SwordPivot")
@@ -374,10 +430,14 @@ func _build_enemy(boss: bool = false) -> void:
 	eanim.hunch = 0.25
 	model.add_child(eanim)
 	model.add_child(_hitbox(2, Vector3(2.2, 1.6, 2.2), Vector3(0, 1.0, -1.2)))
+	if not boss and SIMPLE_MODELS:
+		e.get_node("Model").scale = Vector3.ONE * 0.8   # Husk soldier ~1.9 m (horns included)
 	if boss:
-		_dress_boss(e.get_node("Model") as Node3D, flesh, rag, bone)
-		e.get_node("Model").scale = Vector3.ONE * 1.9
-		(e.get_node("CollisionShape3D") as CollisionShape3D).scale = Vector3.ONE * 1.9
+		if not SIMPLE_MODELS:
+			_dress_boss(e.get_node("Model") as Node3D, flesh, rag, bone)
+		var bscale := 1.9 if not SIMPLE_MODELS else 1.6
+		e.get_node("Model").scale = Vector3.ONE * bscale
+		(e.get_node("CollisionShape3D") as CollisionShape3D).scale = Vector3.ONE * bscale
 		var bh := e.get_node("Health") as HealthComponent
 		bh.max_health = 480.0
 		bh.max_poise = 220.0
@@ -630,7 +690,7 @@ func _build_main() -> void:
 		en.aggressive = defs[i][1]
 		en.position = defs[i][2]
 		if defs[i][0] == "Husk Brute":
-			en.get_node("Model").scale = Vector3.ONE * 1.35
+			en.get_node("Model").scale = Vector3.ONE * 1.02
 			(en.get_node("Health") as HealthComponent).max_health = 160.0
 			(en.get_node("Health") as HealthComponent).max_poise = 70.0
 			en.attack_damage = 24.0
